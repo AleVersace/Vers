@@ -7,6 +7,11 @@
 -- then apply the membership and character rules of the roll log's insert
 -- policy. Only the server's secret key can call them.
 
+-- An installation from before the rename may have kept its private schema's
+-- earlier name (docs/RENAMING.md): the objects below then get their own.
+create schema if not exists vers_private;
+revoke all on schema vers_private from public, anon, authenticated;
+
 create function vers_private.is_web_origin(value text)
 returns boolean
 language sql

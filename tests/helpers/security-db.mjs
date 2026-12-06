@@ -21,7 +21,7 @@ export async function asUser(db, identity, fn) {
   try { return await fn(); } finally { await db.exec("reset role"); }
 }
 
-export async function securityDb({ configure = true, fixtures = true } = {}) {
+export async function securityDb({ configure = true, fixtures = true, beforeMigration } = {}) {
   const db = new PGlite();
   await db.exec(`
     create role anon;
@@ -50,6 +50,7 @@ export async function securityDb({ configure = true, fixtures = true } = {}) {
     let sql = await readFile(new URL(filename, migrations), "utf8");
     sql = sql.replace(/create extension if not exists pgcrypto;/gi, "");
     sql = sql.replace(/alter publication supabase_realtime add table [\s\S]*?;/gi, "");
+    await beforeMigration?.(filename, db);
     await db.exec(sql);
   }
   if (configure) await db.query("select public.configure_firebase_auth($1)", [PROJECT]);

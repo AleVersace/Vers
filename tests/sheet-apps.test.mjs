@@ -58,6 +58,33 @@ before(async () => {
 });
 after(async () => { await db?.close(); });
 
+test("an installation that kept an earlier private schema name gets one for sheet apps", async () => {
+  const legacy = await securityDb({
+    configure: false,
+    fixtures: false,
+    async beforeMigration(filename, database) {
+      if (filename === "202612060001_connected_sheet_apps.sql") {
+        await database.exec("alter schema vers_private rename to legacy_private");
+      }
+    },
+  });
+  try {
+    const { rows } = await legacy.query(`select
+      to_regclass('vers_private.sheet_apps')::text as apps,
+      to_regclass('legacy_private.installation_settings')::text as kept,
+      has_schema_privilege('authenticated', 'vers_private', 'usage') as authenticated,
+      has_schema_privilege('anon', 'vers_private', 'usage') as anon`);
+    assert.deepEqual(rows[0], {
+      apps: "vers_private.sheet_apps",
+      kept: "legacy_private.installation_settings",
+      authenticated: false,
+      anon: false,
+    });
+  } finally {
+    await legacy.close();
+  }
+});
+
 test("an installation has no connected sheet app until the operator registers one", async () => {
   assert.equal((await service("select * from public.sheet_app_for_origin($1)", [ORIGIN])).rows.length, 0);
   await assert.rejects(linkOptions("player@example.test", id(99)), /sheet_app_disabled/);

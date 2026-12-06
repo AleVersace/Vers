@@ -57,6 +57,9 @@ lifetime. The supported apps are those using Supabase Auth.
 The schema comes with the normal migrations
 (`202612060001_connected_sheet_apps.sql`). The server uses the
 `SUPABASE_SECRET_KEY` it already needs; there is no new environment variable.
+On an installation that kept its private schema's earlier name
+([renaming](RENAMING.md)), the migration creates a `vers_private` schema for
+these objects, closed to the browser roles like the other one.
 
 ```sh
 npm run setup:sheet-app -- --name "Example sheets" \
