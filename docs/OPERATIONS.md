@@ -119,6 +119,34 @@ Check the intended identity rather than removing the strict check. The new
 master reloads the campaign list; add other invitations using the new campaign
 ID.
 
+## Connect a character-sheet app
+
+Optional and off by default: a character-sheet web app that your group runs can
+roll into campaign logs for players who use the same email in both. Read
+[connected character sheets](SHEET-APPS.md) for the trust model before
+registering one. `npm run setup:sheet-app` does the same as this SQL:
+
+<!-- example: connect-sheet-app -->
+```sql
+select public.configure_sheet_app(
+  'Example sheets',
+  'https://project-ref.supabase.co',
+  'sb_publishable_EXAMPLE_KEY',
+  array['https://sheets.example.com']
+);
+```
+
+Use the app's Supabase project URL, its publishable key (never a secret key)
+and the exact origins of its pages. Running it again with the same name updates
+the app. To stop sheet rolls at once without losing the settings:
+
+<!-- example: disable-sheet-app -->
+```sql
+select public.set_sheet_app_enabled('Example sheets', false);
+```
+
+Pass `true` to switch it on again. Past rolls stay in the log.
+
 ## Assets and data retention
 
 Master uploads are stored in the private Supabase bucket selected by

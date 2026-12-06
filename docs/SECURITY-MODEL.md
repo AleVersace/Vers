@@ -35,6 +35,17 @@ cryptographically verified gambling system. Persisted rolls are tied to the
 signed-in user's UID. Broadcasts cannot inject a roll or change token visibility:
 receivers reload the authorized database state. Shared pings are peer messages.
 
+## Connected character sheets
+
+The optional [sheet API](SHEET-APPS.md) is closed until the operator registers
+an app. A registered app's users roll as the Vers account with the same email,
+proven by a Google identity or by confirmation in an app that requires it; the
+Vers server asks the app's own Auth service on every request and keeps no app
+tokens. Sheet rolls are rolled on the server and follow the roll log's rules:
+membership, an enabled invitation and control of the character. Registering an
+app trusts its operator with that email proof, so register only apps your
+group runs. Disabling the app or an invitation takes effect immediately.
+
 ## Hosting and untrusted contributions
 
 Use separate Firebase/Supabase projects and credentials for development, preview

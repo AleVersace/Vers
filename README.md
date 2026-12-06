@@ -87,6 +87,9 @@ your own instance with your own cloud projects and invitations.
 - Roll macros or a configurable quick die with advantage/disadvantage. Two dice
   totals are compared; bonuses are applied once. Results appear in the roll log.
 - Keep selected-token details visible while using map tools.
+- Optionally let a character-sheet web app your group runs roll straight into
+  the campaign log, for players who use the same email in both. It is off until
+  you register the app: see [connected character sheets](docs/SHEET-APPS.md).
 - Switch all interface labels, menus, confirmations and roll explanations between
   Italian, English, French and German without reloading or changing campaign content.
 
@@ -149,6 +152,7 @@ test suite, however, uses disposable local data and does not require cloud keys.
 | Reproduce the hosted production setup from zero | [Installation and deployment](docs/DEPLOYMENT.md) |
 | Find every environment variable and understand its scope | [Configuration reference](docs/CONFIGURATION.md) |
 | Invite/revoke users, create campaigns, back up and upgrade | [Operations](docs/OPERATIONS.md) |
+| Let a character-sheet app your group runs roll into campaigns (optional) | [Connected character sheets](docs/SHEET-APPS.md) |
 | Work locally, run checks and contribute | [Development](docs/DEVELOPMENT.md), [Contributing](CONTRIBUTING.md) |
 | Diagnose login, database, Storage, Realtime and deployment errors | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | Understand what the security controls do and do not protect | [Security model](docs/SECURITY-MODEL.md) |

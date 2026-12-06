@@ -35,6 +35,7 @@ production output.
 | `npm run supabase -- COMMAND` | Runs the project-pinned Supabase CLI |
 | `npm run setup:initialize` | Initializes a new, empty hosted installation |
 | `npm run setup:auth` | Configures the trusted Firebase project in an existing database |
+| `npm run setup:sheet-app` | Registers, disables or enables a [connected character-sheet app](SHEET-APPS.md) |
 | `node scripts/generate-third-party-notices.mjs` | Regenerates production dependency notices after dependency changes |
 
 Setup commands make real administrative writes to the selected Supabase project.

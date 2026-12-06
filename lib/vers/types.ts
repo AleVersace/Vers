@@ -96,6 +96,34 @@ export type DamageType =
 
 export type DamageTypeValue = DamageType | "";
 
+/** Pathfinder 2e's damage types (remaster names), for rolls a Pathfinder sheet sends. */
+export type Pf2eDamageType =
+  | "acid"
+  | "bleed"
+  | "bludgeoning"
+  | "cold"
+  | "electricity"
+  | "fire"
+  | "force"
+  | "mental"
+  | "piercing"
+  | "poison"
+  | "precision"
+  | "slashing"
+  | "sonic"
+  | "spirit"
+  | "vitality"
+  | "void";
+
+/**
+ * The rules a roll's damage types come from: Vers's own (D&D 5e, the types
+ * macros use) or Pathfinder 2e (rolls sent by a connected Pathfinder sheet).
+ */
+export type RollSystem = "dnd5e" | "pf2e";
+
+/** A damage type in the roll log: either system's, or "" for none. */
+export type RollDamageTypeValue = DamageTypeValue | Pf2eDamageType;
+
 export interface CharacterMacroCategory {
   id: string;
   character_id: string;
@@ -147,16 +175,20 @@ export interface DiceRollLogEntry {
   total: number;
   details: {
     comparison?: MacroRollComparison;
+    /** Missing on Vers's own rolls, which use D&D 5e damage types. */
+    system?: RollSystem;
+    /** The connected sheet that sent the roll (see docs/SHEET-APPS.md). */
+    sheet_app?: string;
     dice: Array<{
       sides: number;
       result: number;
       temporary: boolean;
-      damage_type: DamageTypeValue;
+      damage_type: RollDamageTypeValue;
     }>;
     bonuses: Array<{
       value: number;
       temporary: boolean;
-      damage_type: DamageTypeValue;
+      damage_type: RollDamageTypeValue;
     }>;
   };
   created_at: string;

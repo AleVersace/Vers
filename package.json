@@ -18,6 +18,7 @@
     "firebase:set-role": "node scripts/set-firebase-role.mjs",
     "setup:initialize": "node --env-file=.env.local scripts/setup-installation.mjs initialize",
     "setup:auth": "node --env-file=.env.local scripts/setup-installation.mjs configure-auth",
+    "setup:sheet-app": "node --env-file=.env.local scripts/configure-sheet-app.mjs",
     "security:check": "node scripts/security-check.mjs",
     "security:audit": "node scripts/audit-dependencies.mjs"
   },
