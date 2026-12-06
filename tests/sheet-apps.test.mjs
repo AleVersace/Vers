@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { asUser, claims, securityDb, CAMPAIGN, OTHER_CAMPAIGN, SCENE } from "./helpers/security-db.mjs";
+
+const id = (n) => `50000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const APP = "Example sheets";
+const ORIGIN = "https://sheets.example.com";
+const AUTH_URL = "https://sheets-auth.example.com";
+const KEY = "sb_publishable_example_key_000000";
+const HERO = id(1);
+const MASTER_HERO = id(2);
+const GOBLIN = id(3);
+const STRANGER = id(4);
+const FAR_NPC = id(5);
+const BENCHED = id(6);
+const DETAILS = {
+  dice: [{ sides: 20, result: 12, temporary: false, damage_type: "" }],
+  bonuses: [{ value: 5, temporary: false, damage_type: "" }],
+};
+
+let db;
+let appId;
+
+async function asService(fn) {
+  await db.exec("set role service_role");
+  try { return await fn(); } finally { await db.exec("reset role"); }
+}
+const service = (sql, params = []) => asService(() => db.query(sql, params));
+const configure = (name, origins, enabled = true, key = KEY, authUrl = AUTH_URL) =>
+  service("select public.configure_sheet_app($1,$2,$3,$4,$5) as id", [name, authUrl, key, origins, enabled]);
+const linkOptions = async (email, app = appId) =>
+  (await service("select public.sheet_link_options($1,$2) as options", [app, email])).rows[0].options;
+const roll = async (email, campaign, character, name = "Strike") =>
+  (await service(
+    "select * from public.record_sheet_roll($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)",
+    [appId, email, campaign, character, name, "d20 + 5", "d20: 12 + 5", 17, JSON.stringify(DETAILS)],
+  )).rows[0];
+
+before(async () => {
+  db = await securityDb();
+  for (const uid of ["master", "player", "outsider"]) {
+    await asUser(db, claims(uid), () => db.query("select * from public.bootstrap_current_user()"));
+  }
+  await db.exec(`
+    insert into public.scenes(id,campaign_id,name) values('${SCENE}','${CAMPAIGN}','Active');
+    update public.campaigns set player_scene_id='${SCENE}' where id='${CAMPAIGN}';
+    insert into public.characters(id,owner_user_id,name,token_storage_path) values
+      ('${HERO}','player','Hero','characters/${HERO}/token.png'),
+      ('${MASTER_HERO}','master','Master hero','characters/${MASTER_HERO}/token.png'),
+      ('${STRANGER}','outsider','Stranger','characters/${STRANGER}/token.png'),
+      ('${BENCHED}','player','Benched','characters/${BENCHED}/token.png');
+    insert into public.characters(id,owner_user_id,campaign_id,kind,name,token_storage_path) values
+      ('${GOBLIN}',null,'${CAMPAIGN}','npc','Goblin','characters/${GOBLIN}/token.png'),
+      ('${FAR_NPC}',null,'${OTHER_CAMPAIGN}','npc','Far NPC','characters/${FAR_NPC}/token.png');
+    insert into public.tokens(id,scene_id,owner_user_id,created_by_uid,character_id,name)
+      values('${id(10)}','${SCENE}','player','master','${HERO}','Hero');
+  `);
+});
+after(async () => { await db?.close(); });
+
+test("an installation has no connected sheet app until the operator registers one", async () => {
+  assert.equal((await service("select * from public.sheet_app_for_origin($1)", [ORIGIN])).rows.length, 0);
+  await assert.rejects(linkOptions("player@example.test", id(99)), /sheet_app_disabled/);
+});
+
+test("only the server's secret key can configure or use connected sheet apps", async () => {
+  for (const role of ["anon", "authenticated"]) {
+    await asUser(db, claims("master"), async () => {
+      await db.exec(`set role ${role}`);
+      for (const sql of [
+        `select public.configure_sheet_app('x','${AUTH_URL}','${KEY}',array['${ORIGIN}'])`,
+        "select public.set_sheet_app_enabled('x', true)",
+        `select * from public.sheet_app_for_origin('${ORIGIN}')`,
+        `select public.sheet_link_options('${id(99)}','master@example.test')`,
+        `select * from public.record_sheet_roll('${id(99)}','master@example.test','${CAMPAIGN}','${MASTER_HERO}','x','d20','d20: 1',1,'{"dice":[],"bonuses":[]}')`,
+        "select * from vers_private.sheet_apps",
+      ]) {
+        await assert.rejects(db.query(sql), /permission denied/, sql);
+      }
+    });
+  }
+});
+
+test("registration validates origins, the Auth URL and that the key is public", async () => {
+  for (const [origins, key, authUrl] of [
+    [["ftp://sheets.example.com"], KEY, AUTH_URL],
+    [["https://sheets.example.com/path"], KEY, AUTH_URL],
+    [["javascript:alert(1)"], KEY, AUTH_URL],
+    [["http://sheets.example.com"], KEY, AUTH_URL],
+    [[], KEY, AUTH_URL],
+    [[ORIGIN], "sb_secret_example_key_000000000", AUTH_URL],
+    [[ORIGIN], "short", AUTH_URL],
+    [[ORIGIN], KEY, "https://sheets-auth.example.com/auth/v1"],
+  ]) {
+    await assert.rejects(configure("Invalid app", origins, true, key, authUrl), undefined, JSON.stringify([origins, key, authUrl]));
+  }
+  assert.equal((await db.query("select count(*)::int as n from vers_private.sheet_apps")).rows[0].n, 0);
+
+  appId = (await configure(APP, ["HTTPS://Sheets.Example.com/", "http://localhost:3000"])).rows[0].id;
+  const stored = (await db.query("select * from vers_private.sheet_apps")).rows[0];
+  assert.deepEqual(stored.origins.sort(), ["http://localhost:3000", ORIGIN]);
+  assert.equal(stored.auth_url, AUTH_URL);
+  const found = (await service("select * from public.sheet_app_for_origin($1)", [ORIGIN])).rows;
+  assert.deepEqual(found.map((row) => [row.id, row.name, row.auth_url, row.publishable_key]), [[appId, APP, AUTH_URL, KEY]]);
+  assert.equal((await service("select * from public.sheet_app_for_origin($1)", ["https://other.example.com"])).rows.length, 0);
+  assert.equal((await configure(APP.toUpperCase(), [ORIGIN])).rows[0].id, appId, "same name updates the same app");
+  await configure(APP, [ORIGIN, "http://localhost:3000"]);
+});
+
+test("an origin selects one enabled app, and an app can be switched off and on at runtime", async () => {
+  await assert.rejects(configure("Second sheets", [ORIGIN]), /already uses one of these origins/);
+  await configure("Second sheets", [ORIGIN], false);
+  await assert.rejects(service("select public.set_sheet_app_enabled($1,true)", ["Second sheets"]), /already uses/);
+
+  assert.equal((await service("select public.set_sheet_app_enabled($1,false) as ok", [APP])).rows[0].ok, true);
+  assert.equal((await service("select * from public.sheet_app_for_origin($1)", [ORIGIN])).rows.length, 0);
+  await assert.rejects(linkOptions("player@example.test"), /sheet_app_disabled/);
+  await assert.rejects(roll("player@example.test", CAMPAIGN, HERO), /sheet_app_disabled/);
+  assert.equal((await service("select public.set_sheet_app_enabled($1,true) as ok", [APP])).rows[0].ok, true);
+  assert.equal((await service("select * from public.sheet_app_for_origin($1)", [ORIGIN])).rows[0].id, appId);
+  assert.equal((await service("select public.set_sheet_app_enabled($1,true) as ok", ["Missing app"])).rows[0].ok, false);
+  await db.exec("delete from vers_private.sheet_apps where name = 'Second sheets'");
+});
+
+test("link options list the same-email account's campaigns and controllable characters", async () => {
+  const player = await linkOptions(" Player@Example.test ");
+  assert.deepEqual(player.account, { name: "player" });
+  assert.deepEqual(player.campaigns, [{ id: CAMPAIGN, name: "Test campaign", role: "player" }]);
+  assert.deepEqual(player.characters.map((c) => [c.name, c.kind, c.campaign_id]), [["Benched", "player", null], ["Hero", "player", null]]);
+
+  const master = await linkOptions("master@example.test");
+  assert.deepEqual(master.campaigns, [{ id: CAMPAIGN, name: "Test campaign", role: "master" }]);
+  assert.deepEqual(master.characters.map((c) => [c.name, c.kind]), [["Master hero", "player"], ["Goblin", "npc"]]);
+
+  const outsider = await linkOptions("outsider@example.test");
+  assert.deepEqual(outsider.campaigns.map((c) => [c.id, c.role]), [[OTHER_CAMPAIGN, "master"]]);
+  assert.deepEqual(outsider.characters.map((c) => c.name), ["Stranger", "Far NPC"]);
+
+  await assert.rejects(linkOptions("nobody@example.test"), /sheet_account_not_found/);
+  await assert.rejects(linkOptions("not an email"), /sheet_account_not_found/);
+});
+
+test("sheet rolls follow the roll log's membership and character rules", async () => {
+  const entry = await roll("player@example.test", CAMPAIGN, HERO, "  Strike   with a sword ");
+  assert.equal(entry.roller_user_id, "player");
+  assert.equal(entry.character_id, HERO);
+  assert.equal(entry.actor_name, "Hero");
+  assert.equal(entry.roller_name, "player");
+  assert.equal(entry.roll_kind, "macro");
+  assert.equal(entry.roll_name, "Strike   with a sword");
+  assert.equal(entry.scene_id, SCENE);
+  assert.equal(entry.total, 17);
+  assert.deepEqual(entry.details, { ...DETAILS, sheet_app: APP });
+
+  for (const character of [MASTER_HERO, GOBLIN, STRANGER, FAR_NPC]) {
+    await assert.rejects(roll("player@example.test", CAMPAIGN, character), /sheet_character_not_allowed/);
+  }
+  await assert.rejects(roll("player@example.test", OTHER_CAMPAIGN, HERO), /sheet_not_member/);
+  await assert.rejects(roll("nobody@example.test", CAMPAIGN, HERO), /sheet_account_not_found/);
+
+  // A Master rolls for their own character, the campaign's NPCs and any
+  // character with a token in the campaign, as at the table.
+  for (const character of [MASTER_HERO, GOBLIN, HERO]) {
+    assert.equal((await roll("master@example.test", CAMPAIGN, character)).roller_user_id, "master");
+  }
+  for (const character of [BENCHED, FAR_NPC, STRANGER]) {
+    await assert.rejects(roll("master@example.test", CAMPAIGN, character), /sheet_character_not_allowed/);
+  }
+
+  const unnamed = await roll("player@example.test", CAMPAIGN, HERO, "   ");
+  assert.equal(unnamed.roll_name, "d20 + 5");
+});
+
+test("campaign members read sheet rolls through the normal log policy", async () => {
+  await asUser(db, claims("player"), async () => {
+    const { rows } = await db.query("select actor_name from public.dice_roll_log where campaign_id = $1", [CAMPAIGN]);
+    assert.ok(rows.length >= 5);
+  });
+  await asUser(db, claims("outsider"), async () => {
+    assert.equal((await db.query("select * from public.dice_roll_log where campaign_id = $1", [CAMPAIGN])).rows.length, 0);
+  });
+});
+
+test("a disabled invitation stops sheet rolls at once", async () => {
+  await db.exec(`update public.campaign_access_grants set enabled = false where email = 'player@example.test'`);
+  try {
+    await assert.rejects(roll("player@example.test", CAMPAIGN, HERO), /sheet_not_member/);
+    assert.deepEqual((await linkOptions("player@example.test")).campaigns, []);
+  } finally {
+    await db.exec(`update public.campaign_access_grants set enabled = true where email = 'player@example.test'`);
+  }
+  assert.equal((await roll("player@example.test", CAMPAIGN, HERO)).actor_name, "Hero");
+});
+
+test("an email shared by two Vers accounts is refused rather than guessed", async () => {
+  await db.exec(`
+    insert into public.app_users(firebase_uid,email,display_name) values
+      ('twin-a','twin@example.test','Twin A'),('twin-b','Twin@Example.test','Twin B');
+  `);
+  await assert.rejects(linkOptions("twin@example.test"), /sheet_account_ambiguous/);
+});

@@ -131,6 +131,14 @@ does not make source available to users who cannot access that repository. Keep
 the value empty until the source can actually be opened by its intended users;
 then deploy again and test the link while signed out or as an intended recipient.
 
+## Connected character sheets
+
+The optional [sheet API](SHEET-APPS.md) adds no environment variable. Its apps
+are registered in the database with `npm run setup:sheet-app`, which needs the
+`NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` already used by setup, and
+the server answers sheet requests with the same secret key. Registering or
+disabling an app takes effect without a new deployment.
+
 ## What is not an application setting
 
 `supabase/config.toml` configures the local Supabase stack. `project_id = "vers"`

@@ -37,6 +37,13 @@ campaign invitations determine what they may access.
 The server route has no independent campaign store. The service key stays on
 the server; browser requests use the publishable key with the user's token.
 
+A registered [character-sheet app](SHEET-APPS.md) is the only other way in,
+and only for rolls: its page calls `/api/sheets/v1` with its own user's token,
+the server checks that token with the app's Auth service, rolls the dice and
+records them through service-only database functions that apply the roll
+log's membership and character rules. With no registered app the routes
+answer `404`.
+
 ## Repository map
 
 | Location | Contents |
@@ -45,6 +52,7 @@ the server; browser requests use the publishable key with the user's token.
 | `app/VersTable.tsx` | Tabletop and profile interface |
 | `app/MacroDockRow.tsx`, `app/MacroRollModeControls.tsx` | Macro panel ordering and roll mode UI |
 | `app/api/auth/authorize/route.ts` | Privileged identity-to-role bridge |
+| `app/api/sheets/v1`, `lib/vers/sheet-*` | Optional API for [connected character sheets](SHEET-APPS.md), closed by default |
 | `lib/firebase`, `lib/supabase` | Browser and server clients |
 | `lib/vers` | Typed models and roll, asset URL, fog, movement and Realtime helpers |
 | `supabase/migrations` | Versioned schema, permissions and database functions |

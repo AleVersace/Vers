@@ -54,6 +54,10 @@ complicate operazioni che al tavolo dovrebbero essere semplici.
   personaggi e NPC riutilizzabili e strumenti per l’iniziativa.
 - **Un’installazione tua:** accesso su invito, interfaccia italiana, inglese, francese e tedesca,
   setup documentato con Firebase, Supabase e Vercel.
+- **Schede collegate, se vuoi:** un’app di schede personaggio gestita dal tuo
+  gruppo può tirare direttamente nel log della campagna, per chi usa la stessa
+  email in entrambe. È spenta finché non registri l’app: vedi
+  [schede collegate](docs/SHEET-APPS.md) (in inglese).
 
 Vers è uno strumento flessibile, non un motore completo per ogni regolamento.
 Alcune comodità riflettono il mio stile di gioco, come HP, classe armatura,

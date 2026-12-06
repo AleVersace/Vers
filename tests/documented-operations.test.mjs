@@ -10,6 +10,25 @@ function example(name, campaignId) {
   return match[1].replaceAll('00000000-0000-4000-8000-000000000001', campaignId);
 }
 
+test('documented SQL registers a character-sheet app and switches it off', async () => {
+  const db = await securityDb({ configure: false, fixtures: false });
+  const lookup = async () => {
+    await db.exec('set role service_role');
+    try {
+      return (await db.query("select * from public.sheet_app_for_origin('https://sheets.example.com')")).rows;
+    } finally { await db.exec('reset role'); }
+  };
+  try {
+    assert.equal((await lookup()).length, 0, 'closed until registered');
+    await db.exec(example('connect-sheet-app'));
+    await db.exec(example('connect-sheet-app')); // Repeating it updates the same app.
+    const rows = await lookup();
+    assert.deepEqual(rows.map(r => [r.name, r.auth_url]), [['Example sheets', 'https://project-ref.supabase.co']]);
+    await db.exec(example('disable-sheet-app'));
+    assert.equal((await lookup()).length, 0);
+  } finally { await db.close(); }
+});
+
 test('documented SQL invites, revokes and promotes a player, then creates a working second campaign', async () => {
   const db = await securityDb({ configure: false, fixtures: false });
   const master = claims('documentation-master', { email: 'master@example.com' });

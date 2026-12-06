@@ -42,6 +42,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { refreshAssetUrls, type AssetUrlLease } from "@/lib/vers/asset-urls";
 import { ASSET_BUCKET } from "@/lib/vers/storage";
 import { readBrowserPreference } from "@/lib/vers/browser-preferences";
+import { DAMAGE_TYPES, rollDamageTypeLabel } from "@/lib/vers/damage-types";
 import {
   beginLatestLoad,
   createKeyedTaskQueue,
@@ -457,42 +458,6 @@ const palette = [
   "#899863",
 ];
 
-const DAMAGE_TYPES: ReadonlyArray<{
-  value: DamageType;
-  label: string;
-  aliases: string;
-}> = [
-  { value: "acid", label: "Acido", aliases: "acid" },
-  {
-    value: "bludgeoning",
-    label: "Contundente",
-    aliases: "bludgeoning contundenti",
-  },
-  { value: "cold", label: "Freddo", aliases: "cold gelo" },
-  { value: "fire", label: "Fuoco", aliases: "fire" },
-  { value: "force", label: "Forza", aliases: "force" },
-  {
-    value: "lightning",
-    label: "Fulmine",
-    aliases: "lightning elettrico elettricita elettricità",
-  },
-  { value: "necrotic", label: "Necrotico", aliases: "necrotic" },
-  {
-    value: "piercing",
-    label: "Perforante",
-    aliases: "piercing perforanti",
-  },
-  { value: "poison", label: "Veleno", aliases: "poison velenoso" },
-  { value: "psychic", label: "Psichico", aliases: "psychic" },
-  { value: "radiant", label: "Radiante", aliases: "radiant" },
-  {
-    value: "slashing",
-    label: "Tagliente",
-    aliases: "slashing taglienti",
-  },
-  { value: "thunder", label: "Tuono", aliases: "thunder sonoro" },
-];
-
 const DAMAGE_TYPE_VALUES = new Set<DamageType>(
   DAMAGE_TYPES.map((damageType) => damageType.value),
 );
@@ -523,8 +488,13 @@ const damageTypeLabel = (value: DamageTypeValue) =>
   DAMAGE_TYPES.find((damageType) => damageType.value === value)?.label ?? "";
 
 // One line per die and per bonus, sorted by damage type with a subtotal per
-// type, so the Master reads same-type damage already summed.
+// type, so the Master reads same-type damage already summed. A roll sent by a
+// Pathfinder sheet keeps Pathfinder's damage types.
 const damageRollBreakdownLines = (details: DiceRollLogEntry["details"]) => {
+  const label = (type: string) => {
+    const text = type ? rollDamageTypeLabel(type, details?.system) : "";
+    return text ? t(text) : "";
+  };
   const items = [
     ...(details?.dice ?? []).map((die, index) => ({
       key: `die-${index}`,
@@ -546,7 +516,7 @@ const damageRollBreakdownLines = (details: DiceRollLogEntry["details"]) => {
     (a, b) => {
       if (!a) return 1;
       if (!b) return -1;
-      return t(damageTypeLabel(a)).localeCompare(t(damageTypeLabel(b)), uiLocale());
+      return label(a).localeCompare(label(b), uiLocale());
     },
   );
   const lines: Array<{ key: string; text: string; subtotal?: boolean }> = [];
@@ -556,14 +526,14 @@ const damageRollBreakdownLines = (details: DiceRollLogEntry["details"]) => {
       lines.push({
         key: item.key,
         text: `${item.text}${
-          item.type ? ` · ${t(damageTypeLabel(item.type))}` : ""
+          label(item.type) ? ` · ${label(item.type)}` : ""
         }${item.temporary ? ` · ${t("BT")}` : ""}`,
       });
     }
     const sum = group.reduce((total, item) => total + item.value, 0);
     lines.push({
       key: `subtotal-${type || "none"}`,
-      text: `= ${sum}${type ? ` ${t(damageTypeLabel(type))}` : ""}`,
+      text: `= ${sum}${label(type) ? ` ${label(type)}` : ""}`,
       subtotal: true,
     });
   }
