@@ -1,0 +1,1248 @@
+@font-face {
+  font-family: vbook;
+  src: url("/table/book.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: vdisplay;
+  src: url("/table/display.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: vroman;
+  src: url("/table/roman.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: VTools;
+  src: url("/table/ink.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+/* Table palette and shared surfaces. The damage picker is portalled to the body. */
+.vers-shell.cattedrale,
+body > .damage-type-options {
+  --ink: #f7ecdf;
+  --muted: #c9bac5;
+  --gold: #e4c28d;
+  --danger: #f39185;
+  --panel: #19141f;
+  --panel-2: #211a28;
+  --panel-3: #302437;
+  --line: rgba(222, 198, 203, 0.155);
+  --line-strong: rgba(219, 192, 185, 0.32);
+  --shadow: 0 12px 40px #06020c93, 0 1px 5px #090710a3;
+  --bright: #ffe2ae;
+  --serif: vbook, Georgia, serif;
+  --title: vdisplay, Georgia, serif;
+  --cap: vroman, Georgia, serif;
+  --key: var(--font-geist-sans), Arial, sans-serif;
+  --cloth: linear-gradient(130deg, #3829403a, #0d09125e), var(--art-velvet);
+  --fine: linear-gradient(90deg, transparent, #92808c9c 16%, #c2afac70 49%, #98849391 84%, transparent);
+  --tile: linear-gradient(145deg, #3b2d42, #1a141f 92%);
+  --deep: linear-gradient(110deg, #16111ff2, #0e0b15f2), var(--art-velvet);
+  --art-bottombar: url("/table/bottombar.webp");
+  --art-cta: url("/table/cta.webp");
+  --art-d10: url("/table/d10.webp");
+  --art-d100: url("/table/d100.webp");
+  --art-d12: url("/table/d12.webp");
+  --art-d4: url("/table/d4.webp");
+  --art-d6: url("/table/d6.webp");
+  --art-d8: url("/table/d8.webp");
+  --art-die: url("/table/die.webp");
+  --art-heritage: url("/table/heritage.webp");
+  --art-herooff: url("/table/herooff.webp");
+  --art-heroon: url("/table/heroon.webp");
+  --art-ledger: url("/table/ledger.webp");
+  --art-popup: url("/table/popup.webp");
+  --art-ringoff: url("/table/ringoff.webp");
+  --art-ringon: url("/table/ringon.webp");
+  --art-rose: url("/table/rose.webp");
+  --art-sigil: url("/table/sigil.webp");
+  --art-small: url("/table/small.webp");
+  --art-spire: url("/table/spire.webp");
+  --art-turnoff: url("/table/turnoff.webp");
+  --art-turnon: url("/table/turnon.webp");
+  --art-velvet: url("/table/velvet.webp");
+}
+.vers-shell.cattedrale {
+  background: #0b0910;
+  color: var(--ink);
+  font-synthesis: none;
+}
+.vers-shell.cattedrale :is(input, textarea, select) {
+  color-scheme: dark;
+  caret-color: #f5ce91;
+}
+.vers-shell.cattedrale :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid #ffdc97;
+  outline-offset: 1px;
+}
+.vers-shell.cattedrale ::selection {
+  background: #664964;
+  color: #fff4d6;
+}
+.vers-shell.cattedrale * {
+  scrollbar-color: #82697852 #0b081020;
+}
+.vers-shell.cattedrale *::-webkit-scrollbar-thumb {
+  background: #82697875;
+  border-radius: 4px;
+}
+.vers-shell.cattedrale *::-webkit-scrollbar-track {
+  background: transparent;
+}
+.vers-shell.cattedrale :is(.language-toggle, .view-switch, .layout-reset-button, .zoom-set button) {
+  background: linear-gradient(165deg, #2c2133a1, #100d18b3);
+  border: 1px solid #ab92a455;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #08061077;
+  color: #d9cbd2;
+}
+:where(.cattedrale) .language-toggle button,
+:where(.cattedrale) .view-switch button {
+  border-radius: 2px;
+  color: #cebfcb;
+  font-weight: 400;
+}
+:where(.cattedrale) .language-toggle button[aria-pressed="true"],
+:where(.cattedrale) .view-switch button.active {
+  background: linear-gradient(124deg, #544153, #352739);
+  box-shadow:
+    inset 0 0 0 1px #d2a7795e,
+    inset 0 -2px #d5ab73a3;
+  color: #ffdfa4;
+}
+.vers-shell.cattedrale
+  :is(
+    .language-toggle button,
+    .view-switch button,
+    .layout-reset-button,
+    .sync-pill,
+    .zoom-set button
+  ):hover {
+  background-color: #443244;
+  color: #fff0d6;
+  border-color: #cfad77ab;
+}
+:where(.cattedrale) .language-select {
+  background: #231b29;
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+:where(.cattedrale) .sync-pill {
+  color: #cdbecb;
+}
+:where(.cattedrale) .sync-pill.connected i {
+  background: #b4cfb9;
+  box-shadow: 0 0 6px #bde8cc70;
+}
+.vers-shell.cattedrale .user-menu {
+  background: var(--tile);
+  border-color: #bca2a4b0;
+  box-shadow:
+    inset 0 0 0 2px #130e19,
+    inset 0 0 0 3px #91828a4f;
+  color: var(--bright);
+  font: 400 15px var(--title);
+}
+/* Map surface, tokens and selection. */
+:where(.cattedrale) .board-stage,
+:where(.cattedrale) .board-viewport {
+  background: radial-gradient(ellipse at 50% 32%, #211925, #090811 90%);
+}
+:where(.cattedrale) .board-viewport:after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+}
+:where(.cattedrale) .vers-board.empty-board {
+  background: radial-gradient(#38293c55, #0806103a), #19141f;
+}
+:where(.cattedrale) .board-grid {
+  background-image:
+    linear-gradient(#e9e0db26 1px, transparent 1px), linear-gradient(90deg, #e9e0db26 1px, transparent 1px);
+}
+:where(.cattedrale) .board-token {
+  border-color: var(--token-color);
+  background-color: #201926;
+  box-shadow:
+    inset 0 0 0 1px #ffe5c954,
+    inset 0 0 7px #0009,
+    0 0 0 2px #160f1c,
+    0 3px 10px 3px #06050cc9;
+}
+:where(.cattedrale) .board-token::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: -21%;
+  background: var(--art-ringoff) center/100% 100% no-repeat;
+  filter: drop-shadow(0 1px 1px #060310e8);
+}
+:where(.cattedrale) .board-token:hover,
+:where(.cattedrale) .board-token.selected {
+  box-shadow:
+    0 0 0 3px #190e1c,
+    0 0 0 4px #ffe6b4af,
+    0 4px 14px 5px #050309bf,
+    inset 0 0 5px #070511aa;
+}
+:where(.cattedrale) .board-token.selected::before {
+  inset: -28%;
+  background-image: var(--art-ringon);
+}
+:where(.cattedrale) .board-token.multi-selected {
+  box-shadow:
+    0 0 0 3px #ffdaa0,
+    0 0 0 7px #f4be7454,
+    0 5px 16px 3px #05030abb;
+}
+:where(.cattedrale) .board-token small {
+  font: 400 12px/1 var(--key);
+  color: #fff6e3;
+  background: linear-gradient(160deg, #332639, #100b15);
+  border-color: color-mix(in srgb, var(--token-color) 72%, #eedacf);
+  border-radius: 4px;
+  box-shadow: 0 2px 5px #080310aa;
+}
+:where(.cattedrale) .board-token:has(.board-token-resize-handle) small {
+  right: -6px;
+  bottom: auto;
+  top: -5px;
+}
+:where(.cattedrale) .board-token-resize-handle {
+  background: #e5c28a;
+  border-color: #271a27;
+  box-shadow:
+    0 0 0 1px #e8cb9e,
+    0 2px 6px #0f081599;
+}
+:where(.cattedrale) .board-token-resize-handle:hover {
+  background: #ffe5af;
+}
+:where(.cattedrale) .board-token.locked:after {
+  background-color: #100b14;
+  color: var(--bright);
+}
+:where(.cattedrale) .floating-toolbar button {
+  border-radius: 3px;
+  color: #e3d3de;
+}
+:where(.cattedrale) .floating-toolbar button small {
+  color: inherit;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+:where(.cattedrale) .floating-toolbar button:hover {
+  background: #4b354ab5;
+  color: #fff2dc;
+}
+:where(.cattedrale) .floating-toolbar button.active {
+  background:
+    radial-gradient(ellipse at 48% 20%, #74526688, transparent 84%),
+    linear-gradient(135deg, #402c4280, #281c30bb);
+  color: #ffdea3;
+  box-shadow:
+    inset 0 0 0 1px #e2bd894e,
+    inset 0 -2px #c99f65a8;
+}
+:where(.cattedrale) .floating-toolbar > button > span,
+:where(.cattedrale) .toolbar-tool > button > span {
+  text-shadow: 0 1px 4px #0b0710;
+}
+:where(.cattedrale) .floating-toolbar > button > small,
+:where(.cattedrale) .toolbar-tool > button > small {
+  font-family: var(--serif);
+  font-size: 12px;
+  line-height: 1.13;
+}
+:where(.cattedrale) .floating-toolbar .toolbar-tool > button[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px #eac1789e;
+  background-color: #3b2b36;
+}
+:where(.cattedrale) .macro-dock-heading,
+:where(.cattedrale) .macro-dock.collapsed .macro-dock-heading {
+  color: #dbc1c4;
+  border-color: #cdb1ac49;
+  background: linear-gradient(90deg, transparent, #dbc6dc0f 50%, transparent);
+  border-radius: 5px 5px 0 0;
+}
+:where(.cattedrale) .macro-dock-heading strong {
+  font: 400 13px/1.1 var(--cap);
+  letter-spacing: 0.045em;
+  color: #f8e9d8;
+}
+:where(.cattedrale) .macro-dock-heading > span {
+  color: #dbc6ba;
+}
+:where(.cattedrale) .macro-dock-heading:hover,
+:where(.cattedrale) .macro-dock.collapsed .macro-dock-heading:hover {
+  background-color: #bd98bc19;
+}
+:where(.cattedrale) .macro-dock-heading:hover strong,
+:where(.cattedrale) .macro-dock-heading:hover > span {
+  color: var(--bright);
+}
+:where(.cattedrale) .macro-category-toggle > span {
+  color: inherit;
+  font: 400 12px/1.1 var(--serif);
+}
+:where(.cattedrale) .macro-category-toggle > i,
+:where(.cattedrale) .macro-action-menu > button > i {
+  background-color: #140e1b;
+  color: var(--bright);
+  border-color: #ac8b6f91;
+  border-radius: 4px;
+}
+:where(.cattedrale) .macro-category-toggle:hover,
+:where(.cattedrale) .macro-category-menu-button:hover,
+:where(.cattedrale) .macro-category-add:hover {
+  color: var(--bright);
+}
+:where(.cattedrale) .macro-category-menu-button {
+  color: #cfbfc8;
+}
+:where(.cattedrale) .macro-category-add {
+  color: #d5c0ca;
+}
+:where(.cattedrale) .macro-category-add:before,
+:where(.cattedrale) .macro-category-add:after {
+  background: var(--fine);
+}
+.vers-shell.cattedrale .macro-diamond {
+  border-radius: 2px;
+  border-color: #c8b3bdc2;
+  color: #fff4e6;
+  background: conic-gradient(
+    from 25deg,
+    #72596a,
+    #d2bfc1 12%,
+    #766372 21%,
+    #433640 32%,
+    #ad9196 55%,
+    #e0caba 65%,
+    #8c7684 73%,
+    #d8c1bc 84%,
+    #72596a
+  );
+  box-shadow:
+    3px 4px 8px #08050db5,
+    inset 1px 1px #f8d7ca80,
+    inset -1px -1px #2e1f2c99;
+}
+.vers-shell.cattedrale .macro-diamond:before {
+  inset: 2px;
+  border: 1px solid #17111e;
+  border-radius: 1px;
+  background:
+    radial-gradient(ellipse at 20% 20%, #7654776b, #20122955 76%),
+    var(--art-velvet) center/125px;
+  box-shadow:
+    inset 0 0 0 1px #aa8f9d66,
+    inset 0 0 8px #0c0812b3;
+}
+.vers-shell.cattedrale .macro-diamond:after {
+  inset: 5px;
+  border: 1px solid #cdad9457;
+  border-radius: 1px;
+  background: linear-gradient(145deg, #e9d9e71a, transparent 64%);
+}
+.vers-shell.cattedrale .macro-diamond > span {
+  font: 400 11px/1 var(--title);
+  letter-spacing: 0.018em;
+  max-width: 31px;
+  color: inherit;
+  text-shadow:
+    0 1px 2px #080511,
+    0 0 5px #0b0611;
+}
+.vers-shell.cattedrale .macro-diamond.quick-die > span {
+  font: 400 12px/1 var(--title);
+  letter-spacing: -0.03em;
+  max-width: 34px;
+}
+.vers-shell.cattedrale .macro-diamond:is(.quick-die, .add, :hover, .active) {
+  border-color: #f1d093;
+  color: #ffe6b3;
+  background: conic-gradient(
+    from 10deg,
+    #846044,
+    #ecd0a2,
+    #705744,
+    #a67d4e,
+    #f8d7a1,
+    #806446,
+    #e8ce9a,
+    #79563a
+  );
+}
+.vers-shell.cattedrale .macro-diamond:is(.quick-die, :hover, .active):before {
+  background: radial-gradient(ellipse at 32% 28%, #805d82, #3b284a 64%, #291a35);
+}
+.vers-shell.cattedrale .macro-diamond:is(:hover, .active) {
+  box-shadow:
+    0 0 0 1px #fff3cd7d,
+    4px 5px 12px #080610,
+    0 0 13px #d09b6152;
+}
+.vers-shell.cattedrale .macro-diamond.add > span {
+  font: 400 18px/1 var(--font-geist-sans);
+}
+.vers-shell.cattedrale .macro-diamond.add:before {
+  background: linear-gradient(145deg, #49334a, #201426);
+  box-shadow: inset 0 0 0 1px #e0b4795c;
+}
+.vers-shell.cattedrale .macro-diamond.add:after {
+  border-color: #c599674f;
+}
+
+.vers-shell.cattedrale :is(.detail-rail, .scene-rail) {
+  background: linear-gradient(110deg, #100c16ea, #150e1ce6), var(--art-velvet);
+  border-color: #ad929c66;
+}
+:where(.cattedrale) .docked-rail-panel,
+:where(.cattedrale) .floating-panel {
+  background: linear-gradient(152deg, #271b2cac, #100d18c7 85%), var(--art-velvet);
+  border-color: #b499a749;
+}
+:where(.cattedrale) .docked-rail-panel-header,
+:where(.cattedrale) .floating-panel-header {
+  background: linear-gradient(95deg, #302137f0, #46324670 46%, #201728ab), var(--art-velvet);
+  box-shadow:
+    inset 0 1px #dbc6c817,
+    inset 0 -1px #d5b8962e;
+  border-color: #ad8d993d;
+}
+:where(.cattedrale) .docked-rail-panel.collapsed .docked-rail-panel-header,
+:where(.cattedrale) .floating-panel.collapsed .floating-panel-header {
+  background: linear-gradient(95deg, #36293ba6, #19111ee3), var(--art-velvet);
+}
+:where(.cattedrale) .docked-rail-panel-header:hover,
+:where(.cattedrale) .floating-panel-header:hover {
+  background-color: #45354c;
+  background-blend-mode: screen, normal;
+}
+:where(.cattedrale) .floating-panel-title strong,
+:where(.cattedrale) .rail-heading > strong {
+  font: 400 13px/1.1 var(--cap);
+  letter-spacing: 0.035em;
+  color: #fae9ce;
+  text-shadow: 0 1px 3px #100a18;
+}
+:where(.cattedrale) .floating-panel-title small {
+  font-weight: 400;
+  color: #cbbac5;
+}
+:where(.cattedrale) .floating-panel-title small:before {
+  color: #d8b27f;
+}
+:where(.cattedrale) .floating-panel-grip i {
+  background: #d5b689;
+}
+:where(.cattedrale) .docked-rail-panel-header .floating-panel-grip {
+  opacity: 0.6;
+}
+:where(.cattedrale) .floating-panel-header > button {
+  color: #dcc3b8;
+}
+:where(.cattedrale) .floating-panel-header > button:hover {
+  background: #b49ab525;
+  color: #ffdea2;
+}
+:where(.cattedrale) .docked-rail-panel-body {
+  border-color: transparent;
+}
+:where(.cattedrale) .docked-panel-resize {
+  border-color: #bda4a73a;
+  background: linear-gradient(#1b1221, #140e1b);
+}
+:where(.cattedrale) .docked-panel-resize > span {
+  border-color: #d6b78880;
+}
+:where(.cattedrale) .docked-panel-resize:hover {
+  background: #3a2a3e;
+}
+.vers-shell.cattedrale .detail-content {
+  background: transparent;
+}
+:where(.cattedrale) .round-heading small {
+  font: 400 12px var(--cap);
+  color: #e2d0d5;
+  letter-spacing: 0.036em;
+}
+:where(.cattedrale) .round-heading strong {
+  font: 400 25px/1 var(--title);
+  color: #ffdc9e;
+}
+:where(.cattedrale) .round-heading button {
+  color: #c7b5c1;
+}
+:where(.cattedrale) .round-heading button:hover {
+  color: #ffe0ae;
+}
+:where(.cattedrale) .initiative-list .initiative-entry {
+  border-radius: 1px;
+  color: #eee0db;
+  background: var(--fine) center bottom/100% 1px no-repeat;
+}
+:where(.cattedrale) .initiative-list .initiative-entry.active {
+  background:
+    linear-gradient(90deg, #ae876037, #ae836619 68%, #af836107),
+    linear-gradient(90deg, #d9ba8878, transparent) top/100% 1px no-repeat,
+    linear-gradient(90deg, #d9ba8878, transparent) bottom/100% 1px no-repeat;
+  border-left-color: #ecc483;
+}
+:where(.cattedrale) .initiative-list .initiative-entry:not(.active):hover {
+  background-color: #b794bc10;
+}
+:where(.cattedrale) .initiative-list .initiative-entry.merge-candidate {
+  background-color: #d1a26d26;
+  box-shadow: inset 0 0 0 1px #e6b67a9e;
+}
+:where(.cattedrale) .initiative-entry-select > span {
+  font: 400 13px/1 var(--serif);
+  color: #c1acbd;
+}
+:where(.cattedrale) .initiative-entry-select > strong {
+  font: 400 15px/1.17 var(--title);
+  color: #f2e4df;
+}
+:where(.cattedrale) .initiative-entry.active .initiative-entry-select > strong {
+  color: #ffe1a9;
+}
+:where(.cattedrale) .initiative-entry-select > i:not(.initiative-group-badge),
+:where(.cattedrale) .initiative-group-member > i {
+  border: 1px solid var(--token-color);
+  font: 400 15px/1 var(--cap);
+  background: radial-gradient(
+    ellipse at 42% 25%,
+    color-mix(in srgb, var(--token-color) 25%, #25182b),
+    #130d1c
+  );
+  color: color-mix(in srgb, var(--token-color) 58%, #fff5df);
+  box-shadow:
+    inset 0 0 0 2px #190f1c,
+    inset 0 0 0 3px color-mix(in srgb, var(--token-color) 53%, transparent),
+    0 0 0 2px #100c14,
+    0 1px 4px #100b15;
+  text-shadow: 0 1px 4px #090511;
+}
+:where(.cattedrale) .initiative-entry-select > i:not(.initiative-group-badge) {
+  position: relative;
+}
+:where(.cattedrale) .initiative-entry-select > i:not(.initiative-group-badge):before {
+  content: "";
+  position: absolute;
+  inset: -14%;
+  background: var(--art-ringoff) center/contain no-repeat;
+  opacity: 0.76;
+  pointer-events: none;
+}
+:where(.cattedrale)
+  .initiative-entry.active
+  .initiative-entry-select
+  > i:not(.initiative-group-badge):before {
+  background-image: var(--art-ringon);
+  inset: -18%;
+  opacity: 0.94;
+}
+:where(.cattedrale) .initiative-entry.skipped .initiative-entry-select > strong,
+:where(.cattedrale) .initiative-entry.skipped .initiative-entry-select > span {
+  color: #a394a6;
+}
+:where(.cattedrale) .initiative-order-controls button {
+  border-color: #ac8b963d;
+  background: #1f1725;
+  color: #e5c595;
+}
+:where(.cattedrale) .initiative-order-controls button:disabled {
+  opacity: 0.18;
+}
+:where(.cattedrale) .initiative-order-controls button:not(:disabled):hover {
+  background: #423049;
+  color: #ffdfa9;
+}
+.vers-shell.cattedrale .initiative-list input {
+  border-radius: 4px;
+  background: linear-gradient(120deg, #120e19, #201828);
+  border-color: #ad909967;
+  color: #f9eddb;
+  text-align: center;
+  font: 400 15px var(--title);
+  box-shadow: inset 0 0 0 2px #100c1475;
+}
+.vers-shell.cattedrale .initiative-list .active input {
+  color: #ffe1a9;
+  border-color: #dcb8808f;
+}
+.vers-shell.cattedrale .next-turn-button,
+.vers-shell.cattedrale .quick-die-roll-button {
+  font: 400 14px/1.3 var(--title);
+  letter-spacing: 0.02em;
+  border-radius: 4px;
+  color: #ffe0aa;
+  border: 1px solid #d6aa797d;
+  background:
+    linear-gradient(95deg, #3b293477, #67495475, #38253477),
+    var(--art-cta) center/100% 100% no-repeat;
+  background-color: #211721;
+  box-shadow:
+    0 3px 7px #08040c6b,
+    inset 0 0 0 2px #130e183d,
+    inset 0 0 0 3px #d6b08233;
+}
+.vers-shell.cattedrale :is(.next-turn-button, .quick-die-roll-button):hover:not(:disabled) {
+  filter: brightness(1.19);
+  border-color: #d9b685;
+  color: #ffedc8;
+}
+.vers-shell.cattedrale .dice-roll-log-entry {
+  --roll-ink: color-mix(in srgb, var(--roller-color) 58%, #ffe8d9);
+  position: relative;
+  border-radius: 0;
+  border-color: transparent;
+  border-left-color: transparent;
+  background:
+    var(--fine) center bottom/100% 1px no-repeat,
+    linear-gradient(90deg, color-mix(in srgb, var(--roller-color) 6%, transparent), transparent 80%);
+}
+:where(.cattedrale) .dice-roll-log-entry:before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: -4px;
+  top: 3px;
+  bottom: 5px;
+  width: 2px;
+  background: linear-gradient(transparent, var(--roll-ink) 28%, var(--roll-ink) 70%, transparent);
+  opacity: 0.84;
+}
+:where(.cattedrale) .dice-roll-log-entry:after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: -6px;
+  top: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: var(--roll-ink);
+  box-shadow:
+    0 0 0 1px #150f19,
+    inset 0 0 0 1px #ffe9dd59;
+}
+:where(.cattedrale) .dice-roll-log-entry .dice-roll-log-name {
+  font: 400 15px/1.15 var(--title);
+  color: #f9eee2;
+}
+:where(.cattedrale) .dice-roll-log-entry .dice-roll-log-actor {
+  color: var(--roll-ink);
+  font-weight: 400;
+  line-height: 1.2;
+}
+:where(.cattedrale) .dice-roll-log-entry output {
+  font: 400 27px/1 var(--title);
+  color: var(--roll-ink);
+  text-shadow: 0 2px 6px #0e0818;
+}
+:where(.cattedrale) .dice-roll-log-entry code {
+  color: #c8b7c8;
+}
+:where(.cattedrale) .dice-roll-log-breakdown-lines .v-damage-row {
+  border-color: #b89b9c36;
+}
+:where(.cattedrale) .v-damage-type {
+  font: 400 14px/1.2 var(--title);
+  color: #f3e5d9;
+}
+:where(.cattedrale) .v-damage-parts {
+  color: #f1e6f0;
+}
+:where(.cattedrale) .v-damage-parts small {
+  color: #c1adc2;
+  font-size: 11px;
+  margin-right: 2px;
+}
+:where(.cattedrale) .v-damage-parts sup {
+  margin-left: 2px;
+  font: 500 9px var(--font-geist-sans);
+  color: #f0c497;
+}
+:where(.cattedrale) .v-damage-row .subtotal {
+  color: var(--roll-ink);
+  font-weight: 600;
+  min-width: 4ch;
+}
+:where(.cattedrale) .dice-roll-log-breakdown-lines > .dice-roll-comparison {
+  color: #ebd5c7;
+}
+.vers-shell.cattedrale .macro-diamond:not(.add) > span {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+:where(.cattedrale) .board-token:not(.selected):before {
+  inset: -25%;
+}
+.vers-shell.cattedrale .board-token small {
+  font: 400 12px/1 var(--key);
+}
+/* Menus and roll results. */
+.vers-shell.cattedrale
+  :is(
+    .macro-action-menu,
+    .macro-board-tooltip,
+    .quick-die-menu,
+    .draw-tool-menu,
+    .fog-brush-menu,
+    .initiative-group-menu,
+    .account-dropdown,
+    .macro-roll-result,
+    .damage-type-options,
+    .macro-action-menu.category
+  ) {
+  border-radius: 5px;
+  color: var(--ink);
+  border: 1px solid #b394a390;
+  background: linear-gradient(155deg, #39283c9e, #0f0b16a3), var(--art-velvet), #1a131f;
+  box-shadow:
+    0 6px 26px #0704108a,
+    0 2px 4px #08041073,
+    inset 0 0 0 2px #110c17,
+    inset 0 0 0 3px #d5aeb424;
+}
+.vers-shell.cattedrale :is(.quick-die-menu, .macro-action-menu):before {
+  border-color: #ae93a5;
+  background: #2c1f32;
+}
+.vers-shell.cattedrale :is(.macro-action-menu, .quick-die-menu) > strong,
+:where(.cattedrale) .account-dropdown-summary strong,
+:where(.cattedrale) .fog-brush-menu > span strong {
+  font: 400 16px/1.2 var(--title);
+  color: #f5e1c4;
+}
+.vers-shell.cattedrale :is(.macro-action-menu, .quick-die-menu) > small,
+:where(.cattedrale) .macro-action-description,
+:where(.cattedrale) .quick-die-count-control > label,
+:where(.cattedrale) .macro-action-category > small,
+:where(.cattedrale) .account-dropdown-summary small,
+:where(.cattedrale) .fog-brush-menu > span small,
+:where(.cattedrale) .fog-activation p {
+  color: #d2bfd1;
+}
+.vers-shell.cattedrale
+  :is(
+    .macro-action-menu,
+    .quick-die-menu,
+    .draw-tool-menu,
+    .fog-brush-menu,
+    .initiative-group-menu,
+    .account-dropdown,
+    .damage-type-options
+  )
+  button:not(.danger, .quick-die-roll-button) {
+  border-radius: 3px;
+  color: #f0e2e4;
+}
+.vers-shell.cattedrale
+  :is(
+    .macro-action-menu,
+    .quick-die-menu,
+    .draw-tool-menu,
+    .initiative-group-menu,
+    .account-dropdown,
+    .damage-type-options
+  )
+  button:not(.danger, .quick-die-roll-button):hover {
+  background: #b796bf21;
+  color: #ffe8b7;
+}
+.vers-shell.cattedrale
+  :is(.macro-action-menu, .quick-die-menu, .draw-tool-menu, .damage-type-options)
+  button:is([aria-checked="true"], .active, .selected) {
+  border-color: #ecc68766;
+  background: #cda87723;
+  color: #ffdc9f;
+}
+.vers-shell.cattedrale .macro-roll-mode-option[aria-checked="true"] .macro-roll-mode-check {
+  background: #d6af7c;
+  color: #180f1b;
+}
+.vers-shell.cattedrale .macro-roll-mode-badge {
+  background: linear-gradient(120deg, #9b314a, #72223d);
+  border-color: #f3a5a2;
+  color: #fff4ea;
+  box-shadow: 0 2px 4px #0c0812b0;
+}
+.vers-shell.cattedrale .macro-temporary-badge,
+.vers-shell.cattedrale .quick-die-count-badge {
+  background: #372338;
+  border-color: #efc586ad;
+  color: #ffdc9f;
+}
+:where(.cattedrale) .macro-board-tooltip {
+  font-weight: 400;
+}
+.vers-shell.cattedrale
+  :is(.macro-action-menu, .quick-die-menu, .draw-tool-menu, .fog-brush-menu)
+  :is(input:not([type="range"]), select),
+:where(.cattedrale) .quick-die-menu form > div,
+:where(.cattedrale) .quick-die-count-control button,
+:where(.cattedrale) .quick-die-presets button,
+:where(.cattedrale) .fog-brush-menu output {
+  background: #140e1b;
+  border-color: #997e9269;
+  border-radius: 4px;
+  color: var(--ink);
+}
+.vers-shell.cattedrale input[type="range"],
+.vers-shell.cattedrale input[type="checkbox"] {
+  accent-color: #e4bd8c;
+}
+:where(.cattedrale) .floating-toolbar .draw-tool-menu button,
+:where(.cattedrale) .floating-toolbar .fog-brush-menu button {
+  color: #f3e7df;
+}
+.vers-shell.cattedrale button.danger,
+:where(.cattedrale) .danger-button {
+  color: #f59e91;
+}
+.vers-shell.cattedrale button.danger:hover:not(:disabled) {
+  color: #ffd1be;
+  background: #9c4d5e36;
+  border-color: #bf6e79ab;
+}
+:where(.cattedrale) .macro-roll-content > strong {
+  font-family: var(--title);
+  color: #ffdea9;
+}
+:where(.cattedrale) .macro-roll-content > span,
+:where(.cattedrale) .macro-roll-content > small {
+  color: #e5d7dc;
+}
+:where(.cattedrale) .macro-roll-animation i {
+  color: #ffde9c;
+  border-color: #dbb989;
+  background: var(--tile);
+}
+:where(.cattedrale) .macro-dock:has(.macro-diamond-board:hover) {
+  z-index: 1;
+}
+:where(.cattedrale) .macro-dock:has(.macro-action-menu, .quick-die-menu) {
+  z-index: 3;
+}
+:where(.cattedrale) .macro-docks :is(.macro-action-menu.board, .quick-die-menu) {
+  max-height: calc(var(--screen-h) - 150px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+:where(.cattedrale) .macro-docks :is(.macro-action-menu.board, .quick-die-menu):before {
+  display: none;
+}
+:where(.cattedrale) .table-top-actions button {
+  white-space: nowrap;
+}
+.vers-shell.cattedrale :is(.asset-card, .scene-card, .empty-assets) {
+  border-color: transparent;
+  border-radius: 4px;
+  background: linear-gradient(90deg, transparent, #c8abcd06, transparent);
+  color: #ede0de;
+}
+.vers-shell.cattedrale :is(.asset-card, .scene-card, .empty-assets):hover {
+  background-color: #b9a2c014;
+  border-color: #96798963;
+}
+.vers-shell.cattedrale .scene-card.active {
+  background: linear-gradient(100deg, #ad80612b, #b090a307);
+  border-color: #d8b27f87;
+}
+.vers-shell.cattedrale :is(.asset-card, .scene-card, .scene-asset-library-copy) strong {
+  font: 400 15px/1.18 var(--title);
+  color: #f4e3d3;
+}
+.vers-shell.cattedrale :is(.asset-card, .scene-card, .scene-asset-library-copy, .empty-assets) small {
+  color: #cdbdcc;
+}
+.vers-shell.cattedrale .scene-card.active strong {
+  color: #ffdc9b;
+}
+.vers-shell.cattedrale .asset-card > span:first-child,
+.vers-shell.cattedrale .scene-preview {
+  background-color: #160f1a;
+  border-color: #e3c9b47a;
+}
+.vers-shell.cattedrale .character-card-actions > button {
+  color: #d8c5d1;
+  border-radius: 3px;
+}
+.vers-shell.cattedrale .character-card-actions > button.active {
+  background: #e3b47616;
+  border-color: #bb9162a3;
+  color: #f6cb90;
+}
+.vers-shell.cattedrale .character-card-actions > button.danger {
+  color: #f6aca1;
+}
+.vers-shell.cattedrale
+  :is(
+    .scene-action-card,
+    .token-detail-section,
+    .profile-card,
+    .character-stats-editor,
+    .macro-builders > section,
+    .damage-macro-toggle,
+    .map-upload-wide,
+    .token-macro-row,
+    .npc-search,
+    .empty-initiative,
+    .dice-roll-log-empty
+  ) {
+  border-radius: 5px;
+  border-color: #c5aab343;
+  background: linear-gradient(150deg, #1d1624be, #120d19c7);
+  color: #e7d8df;
+}
+.vers-shell.cattedrale :is(.token-macro-row, .map-upload-wide):hover {
+  border-color: #b492799e;
+  background-color: #714c64;
+}
+.vers-shell.cattedrale
+  :is(
+    .token-macro-row.add,
+    .map-upload-wide strong,
+    .token-section-toggle span strong,
+    .scene-action-card strong,
+    .token-profile strong,
+    .token-macro-copy > strong
+  ) {
+  color: #f5e1c3;
+  font-family: var(--title);
+  font-weight: 400;
+}
+.vers-shell.cattedrale
+  :is(
+    .map-upload-wide,
+    .token-detail-section,
+    .token-profile,
+    .scene-grid-settings,
+    .stat-grid,
+    .character-creator,
+    .character-stat-wide,
+    .scene-action-card,
+    .character-stats-editor,
+    .macro-builders,
+    .macro-name-field,
+    .macro-description-field,
+    .macro-category-field,
+    .damage-macro-toggle,
+    .profile-page
+  )
+  small,
+.vers-shell.cattedrale
+  :is(
+    .stat-grid label > span,
+    .scene-grid-settings label > span,
+    .wide-field > span,
+    .token-macro-copy > small,
+    .character-creator > p,
+    .character-creator > label > span,
+    .character-creator-heading small
+  ) {
+  color: #cebfcb;
+}
+.vers-shell.cattedrale
+  :is(.detail-content, .docked-rail-panel, .floating-panel, .profile-page, .character-creator, .macro-editor)
+  :is(input:not([type="checkbox"], [type="range"], [type="color"]), textarea, select):not(
+    .initiative-list input,
+    .macro-module input
+  ) {
+  color: #f8ecd8;
+  background-color: #110d18;
+  border-color: #aa92a55e;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 5px #0f0b1693;
+}
+.vers-shell.cattedrale :is(select, option) {
+  color-scheme: dark;
+}
+.vers-shell.cattedrale ::placeholder {
+  color: #ac9bae;
+}
+.vers-shell.cattedrale .token-macro-row .macro-diamond > span {
+  font-size: 10px;
+}
+.vers-shell.cattedrale .token-macro-row.add .macro-diamond > span {
+  font-size: 16px;
+}
+.vers-shell.cattedrale .token-macro-row .macro-diamond:after {
+  inset: 4px;
+}
+.vers-shell.cattedrale
+  :is(
+    .detail-actions,
+    .scene-action-card,
+    .macro-builder-heading,
+    .macro-editor-actions,
+    .character-creator-actions,
+    .profile-actions
+  )
+  button:not(.danger, .danger-button),
+.vers-shell.cattedrale .fog-activation button {
+  border: 1px solid #ac8d825e;
+  border-radius: 4px;
+  background: linear-gradient(105deg, #382c3f, #211a29);
+  color: #ead9df;
+}
+.vers-shell.cattedrale
+  :is(
+    .detail-actions,
+    .scene-action-card,
+    .macro-builder-heading,
+    .macro-editor-actions,
+    .character-creator-actions,
+    .profile-actions
+  )
+  button:hover:not(:disabled, .danger, .danger-button) {
+  background-color: #574152;
+  border-color: #d7ad75;
+  color: #ffdea4;
+}
+.vers-shell.cattedrale
+  :is(.macro-editor-actions, .character-creator-actions, .profile-actions)
+  button:last-child:not(.danger, .danger-button),
+.vers-shell.cattedrale .fog-activation button {
+  border-color: #dbb68c9e;
+  background:
+    linear-gradient(125deg, #58435368, #39273640),
+    var(--art-cta) center/100% 100% no-repeat;
+  background-color: #271c30;
+  color: #ffe1a7;
+  font: 400 14px/1.2 var(--title);
+}
+.vers-shell.cattedrale
+  :is(.macro-editor-actions, .character-creator-actions, .profile-actions)
+  button:last-child:hover:not(:disabled) {
+  filter: brightness(1.14);
+}
+.vers-shell.cattedrale .fog-activation {
+  background: #b797b411;
+  border-color: #b797b444;
+}
+.vers-shell.cattedrale .fog-activation strong,
+.vers-shell.cattedrale .fog-brush-menu output {
+  color: #ffe0a6;
+}
+.vers-shell.cattedrale .account-dropdown-summary {
+  background: #3220395e;
+}
+.vers-shell.cattedrale .profile-page,
+.vers-shell.cattedrale .profile-page-content {
+  background: var(--deep);
+}
+.vers-shell.cattedrale .profile-page-header {
+  background: var(--cloth);
+  border-color: var(--line-strong);
+}
+.vers-shell.cattedrale :is(.macro-editor-scrim, .character-creator-scrim, .upload-scrim) {
+  background: #090712c2;
+  backdrop-filter: blur(4px);
+}
+.vers-shell.cattedrale :is(.macro-editor, .character-creator) {
+  position: relative;
+  max-height: 100%;
+  isolation: isolate;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--cloth);
+  box-shadow:
+    0 10px 40px #090411aa,
+    0 1px 6px #060309;
+  scrollbar-width: thin;
+  scrollbar-color: #88728380 #110c1540;
+}
+.vers-shell.cattedrale :is(.macro-editor, .character-creator):before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-image: var(--art-popup) 82 fill / 32px / 0 stretch;
+  z-index: -1;
+}
+.vers-shell.cattedrale :is(.macro-editor-heading, .character-creator-heading) strong {
+  font: 400 23px/1.1 var(--title);
+  color: #fff0d6;
+}
+.vers-shell.cattedrale :is(.macro-editor-heading, .character-creator-heading) small {
+  color: #ddbd91;
+  letter-spacing: 0.065em;
+  font: 400 12px var(--cap);
+}
+.vers-shell.cattedrale :is(.macro-editor-heading, .character-creator-heading) button {
+  border-radius: 3px;
+  color: #e3c5bf;
+}
+.vers-shell.cattedrale :is(.macro-editor-heading, .character-creator-heading) button:hover {
+  background-color: #7c577b4a;
+  color: #ffe1a3;
+}
+.vers-shell.cattedrale .macro-formula-preview {
+  background: linear-gradient(120deg, #89604626, #56374617);
+  border-color: #c49d6e75;
+  border-radius: 4px;
+}
+.vers-shell.cattedrale .macro-formula-preview > strong {
+  font: 400 19px/1.2 var(--title);
+  color: var(--bright);
+}
+.vers-shell.cattedrale :is(.macro-name-field, .macro-description-field, .macro-category-field) > span,
+.vers-shell.cattedrale .macro-formula-preview > small {
+  color: #eadbe1;
+}
+.vers-shell.cattedrale :is(.macro-builder-heading strong, .damage-macro-toggle strong) {
+  font: 400 15px/1.2 var(--title);
+  color: #f8e9da;
+}
+.vers-shell.cattedrale .macro-module {
+  background: #100d17;
+  border-color: #a9909d70;
+  border-radius: 3px;
+  color: #f8e4ba;
+}
+.vers-shell.cattedrale .macro-module input {
+  color: #fcf0dc;
+  background: transparent;
+}
+.vers-shell.cattedrale .macro-module :is(input, button) {
+  border-color: #a58c9838;
+}
+.vers-shell.cattedrale .damage-type-picker input {
+  color: #e9c2a1;
+}
+.vers-shell.cattedrale .damage-type-options button {
+  background: #211827;
+}
+.vers-shell.cattedrale .damage-type-options button.selected {
+  color: #ffdf99;
+  background: #62475685;
+}
+.vers-shell.cattedrale .macro-module > span {
+  color: #e3c293;
+}
+.vers-shell.cattedrale .macro-damage-note {
+  background: #e3b6810b;
+  border-color: #c69e75b8;
+  color: #e3d2c9;
+}
+.vers-shell.cattedrale :is(.macro-editor, .character-creator) input[type="file"]::file-selector-button {
+  border: 1px solid #b1917a88;
+  border-radius: 3px;
+  background: #3d2c40;
+  color: #ffe0b6;
+  padding: 5px 10px;
+}
+@media (min-width: 761px) {
+  .vers-shell.cattedrale .macro-editor {
+    gap: 12px;
+    padding: 21px 25px;
+  }
+  .vers-shell.cattedrale
+    .macro-editor
+    :is(.macro-description-field, .macro-name-field, .macro-category-field) {
+    gap: 4px;
+  }
+  .vers-shell.cattedrale .macro-description-field textarea {
+    min-height: 44px;
+    height: 46px;
+  }
+  .vers-shell.cattedrale .macro-editor :is(.damage-macro-toggle, .macro-formula-preview) {
+    padding: 9px 13px;
+  }
+  .vers-shell.cattedrale .macro-formula-preview {
+    gap: 3px;
+  }
+  .vers-shell.cattedrale .macro-editor .macro-module-list {
+    gap: 5px;
+  }
+  .vers-shell.cattedrale .macro-builders > section {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .vers-shell.cattedrale .macro-editor .macro-damage-note,
+  .vers-shell.cattedrale .macro-editor .macro-temporary-description {
+    margin-top: 0;
+  }
+}
+.vers-shell.cattedrale .board-ping strong,
+.vers-shell.cattedrale .movement-line strong,
+.vers-shell.cattedrale .token-selection-box strong,
+.vers-shell.cattedrale .token-selection-summary,
+.vers-shell.cattedrale .board-scene-asset-size {
+  border-color: #bd9868;
+  background: #211828;
+  color: #ffe3a7;
+}
+.vers-shell.cattedrale .token-selection-box {
+  border-color: #f0d39f;
+  background: #d6ad731c;
+}
+/* The toolbar keeps the original text labels and uses the local icon font. */
+:where(.cattedrale) .floating-toolbar > button > span,
+:where(.cattedrale) .floating-toolbar > .toolbar-tool > button > span,
+:where(.cattedrale) .draw-toolbar-tool .draw-tool-menu button > span {
+  font:
+    400 18px/1 VTools,
+    system-ui,
+    sans-serif;
+}
+:where(.cattedrale) .floating-toolbar .toolbar-tool > button > span:has(> .tool-icon) {
+  display: grid;
+  place-items: center;
+}
+:where(.cattedrale) .floating-toolbar .tool-icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.55;
+}
+.vers-shell.cattedrale .floating-toolbar button small {
+  font-size: 12px;
+}
+.vers-shell.cattedrale .macro-editor-actions {
+  position: sticky;
+  bottom: -2px;
+  z-index: 2;
+  background: linear-gradient(90deg, transparent 10%, #18111f 60%);
+  border-radius: 3px;
+}
+.vers-shell.cattedrale .macro-editor-actions:has(button:focus-visible) {
+  bottom: 1px;
+}
+:where(.cattedrale) .macro-dock .macro-category-toggle > span {
+  font: 400 12px/1.1 var(--serif);
+}
+@media (max-width: 760px) {
+  .vers-shell.cattedrale .macro-editor {
+    max-width: 100%;
+    min-width: 0;
+  }
+  :where(.cattedrale) .macro-editor-scrim {
+    max-width: 100%;
+    overflow: auto;
+  }
+}
+:where(.cattedrale) .macro-dock.dock-drop-before:after {
+  left: 0;
+  z-index: 6;
+}
+:where(.cattedrale) .macro-dock.dock-drop-after:after {
+  right: 0;
+  z-index: 6;
+}

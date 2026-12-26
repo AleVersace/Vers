@@ -44,14 +44,24 @@ make playing faster and easier, not to cover every possible rule or setting.
 - **One-click dice rolls:** save attacks, damage or other recurring rolls as
   reusable macro buttons. Add temporary bonuses, use ADV/DIS and share results
   in the roll log. ADV/DIS compare two complete base-dice totals and apply
-  bonuses only once. A configurable quick die handles rolls on the fly.
+  bonuses only once. Enter 1 to 50 quick dice directly or use **−** and **+**.
+  The roll log card grows to show the latest roll, with dice, modifiers and
+  subtotals by damage type. Click it to see earlier rolls.
 - **A map you can work on quickly:** zoom toward the cursor, measure distances,
   place tokens and props, draw, ping and reveal fog without leaving the table.
+  The top bar fades after three seconds away from the top edge. Move the
+  pointer back to the edge to reveal it. Touch controls stay visible.
+  Press **H** to hide the HUD and press it again to restore the same view.
 - **Controls that stay close to play:** token details remain selected while you
   use map tools; panels can be docked, resized and rearranged, and macro docks
   can be reordered by dragging.
 - **A shared table, separate views:** live player scenes, a master view, reusable
   characters and NPCs, and initiative tools for encounters.
+  Choose **Master → Initiative → Start combat** to show the turn order
+  above the map. **Reset** hides it again.
+- **Optional [connected sheets](docs/SHEET-APPS.md)** can send rolls to the
+  campaign. With the player's consent, PF2e sheets can also fill in missing
+  HP and AC on the portrait. Values set on the token take priority.
 - **Your own installation:** invitation-based access, Italian, English, French and German UI,
   and documented deployment using Firebase, Supabase and Vercel.
 
@@ -83,6 +93,9 @@ your own instance with your own cloud projects and invitations.
 - Pan and zoom toward the cursor; measure movement, draw, ping and reveal fog.
 - Manage reusable characters, NPCs, token statistics, temporary HP and initiative.
 - Build macros with dice, bonuses, temporary bonuses, damage types and sections.
+- Hover over a three-letter macro shortcut or focus it with the keyboard to see
+  the full name and formula. Click to roll, right-click to manage it, or use
+  **+** to add a macro or section.
 - Reorder macro panels by dragging them.
 - Roll macros or a configurable quick die with advantage/disadvantage. Two dice
   totals are compared; bonuses are applied once. Results appear in the roll log.

@@ -37,11 +37,12 @@ campaign invitations determine what they may access.
 The server route has no independent campaign store. The service key stays on
 the server; browser requests use the publishable key with the user's token.
 
-A registered [character-sheet app](SHEET-APPS.md) is the only other way in,
-and only for rolls: its page calls `/api/sheets/v1` with its own user's token,
-the server checks that token with the app's Auth service, rolls the dice and
-records them through service-only database functions that apply the roll
-log's membership and character rules. With no registered app the routes
+A registered [character-sheet app](SHEET-APPS.md) calls `/api/sheets/v1`
+with its user's token. Vers verifies the token with the app's Auth service
+and rolls dice server-side. Service-only database functions enforce account,
+campaign and character permissions. A separate PF2e opt-in shares HP and AC
+with the owner and GM via a private snapshot. The table uses it only to fill
+missing fields on the selected portrait. With no registered app the routes
 answer `404`.
 
 ## Repository map
@@ -50,6 +51,7 @@ answer `404`.
 | --- | --- |
 | `app/VersApp.tsx` | Login, bootstrap, campaign selection |
 | `app/VersTable.tsx` | Tabletop and profile interface |
+| `app/table/`, `lib/vers/table-hud.ts` | Table overlays, compact macro tray, panel shortcuts and HUD visibility |
 | `app/MacroDockRow.tsx`, `app/MacroRollModeControls.tsx` | Macro panel ordering and roll mode UI |
 | `app/api/auth/authorize/route.ts` | Privileged identity-to-role bridge |
 | `app/api/sheets/v1`, `lib/vers/sheet-*` | Optional API for [connected character sheets](SHEET-APPS.md), closed by default |

@@ -1,5 +1,6 @@
 import type {
   DamageType,
+  DiceRollLogEntry,
   Pf2eDamageType,
   RollDamageTypeValue,
   RollSystem,
@@ -80,3 +81,37 @@ export const rollDamageTypeLabel = (
   value: string,
   system: RollSystem | undefined,
 ) => damageTypesOf(system).find((type) => type.value === value)?.label ?? "";
+
+/** Preserve every die, signed modifier and temporary source in a single row per type. */
+export function damageRollBreakdownLines(
+  details: DiceRollLogEntry["details"],
+  translate: (label: string) => string,
+  locale: string,
+) {
+  const items = [
+    ...(details.dice ?? []).map((die, index) => ({
+      key: `die-${index}`, type: die.damage_type, temporary: die.temporary,
+      value: die.result, sides: die.sides,
+    })),
+    ...(details.bonuses ?? []).map((bonus, index) => ({
+      key: `bonus-${index}`, type: bonus.damage_type, temporary: bonus.temporary,
+      value: bonus.value, sides: null,
+    })),
+  ];
+  const groups = new Map<string, typeof items>();
+  for (const item of items) {
+    const type = item.type || "";
+    const group = groups.get(type);
+    if (group) group.push(item);
+    else groups.set(type, [item]);
+  }
+  return Array.from(groups, ([type, parts]) => ({
+    type,
+    label: translate(rollDamageTypeLabel(type, details.system) || "Nessun tipo"),
+    parts,
+    subtotal: parts.reduce((sum, item) => sum + item.value, 0),
+  })).sort((a, b) => {
+    if (!a.type || !b.type) return Number(!!b.type) - Number(!!a.type);
+    return a.label.localeCompare(b.label, locale);
+  });
+}

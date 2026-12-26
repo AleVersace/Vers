@@ -25,6 +25,10 @@ a new deployment.
 - **Each game's damage types.** Vers's own macros use D&D 5e's damage types.
   A Pathfinder 2e sheet sends Pathfinder's (spirit, vitality, void, bleed…),
   and the log shows them as they are, one subtotal per type.
+- **Optional PF2e vitals.** An owner can separately opt in to sharing current,
+  maximum and temporary HP and current AC with their campaign's GM. Each value
+  on the token takes priority, including zero. The lower-left portrait uses
+  the sheet for missing values only. Other players cannot read the snapshot.
 
 ## Trust model
 
@@ -55,7 +59,9 @@ lifetime. The supported apps are those using Supabase Auth.
 ## Register, disable or remove an app
 
 The schema comes with the normal migrations
-(`202612060001_connected_sheet_apps.sql`). The server uses the
+(`202612060001_connected_sheet_apps.sql` and `202612260001_shared_sheet_vitals.sql`).
+Apply the migrations before deploying the new Vers routes, then update the sheet app.
+The server uses the
 `SUPABASE_SECRET_KEY` it already needs; there is no new environment variable.
 On an installation that kept its private schema's earlier name
 ([renaming](RENAMING.md)), the migration creates a `vers_private` schema for
@@ -114,6 +120,38 @@ campaigns where the account is a Master.
   ]
 }
 ```
+
+### `POST /api/sheets/v1/vitals`
+
+Opt-in only. Linking a sheet for rolls grants no permission to share vitals.
+Use the registered origin and the same bearer token as for rolls. Only the
+owner of a player character can grant consent for that character.
+
+```json
+{
+  "campaignId": "00000000-0000-4000-8000-000000000001",
+  "characterId": "00000000-0000-4000-8000-000000000002",
+  "shareId": "00000000-0000-4000-8000-000000000003",
+  "system": "pf2e",
+  "operation": "share",
+  "vitals": { "hpCurrent": 27, "hpMax": 55, "tempHp": 8, "armorClass": 22 }
+}
+```
+
+- Send `share` with a fresh UUID on explicit confirmation, then save the UUID
+  with this link. One snapshot is active per campaign and character.
+- Send `sync` with the same UUID as values change. Use integers from 0 to
+  1,000,000. Maximum HP must be positive and current HP cannot exceed it.
+- Send `revoke` with the same IDs and omit `vitals` to stop sharing before
+  unlinking or changing the destination. An old `sync` cannot restart sharing.
+  Never automatically retry a failed sync as a new grant.
+
+Success returns HTTP 200 with `{"shared":true}` for writes and
+`{"shared":false}` for revocation. Vers keeps only the last snapshot in
+`vers_private.sheet_vitals`. Revocation deletes it. Neither the roll log nor
+token and character stats are changed. The table reads via
+`token_sheet_vitals` for the selected token while the page is visible.
+On enabled installations it refreshes every six seconds and on tab return.
 
 ### `POST /api/sheets/v1/rolls`
 
@@ -219,12 +257,14 @@ Errors from a registered origin are `{ "error": "<code>" }`:
 | Status | Code | Meaning |
 | --- | --- | --- |
 | 400 | `invalid_request`, `invalid_formula`, `invalid_damage_type` | The request does not follow the format above (`invalid_damage_type`: not a type of the roll's system) |
+| 400 | `invalid_vitals` | A required HP or AC value is missing or out of range |
 | 401 | `missing_token`, `invalid_token` | No token, or the app's Auth service rejected it |
 | 403 | `unverified_email` | The account does not prove its email (see the trust model) |
 | 403 | `no_account` | No Vers account uses that email: sign in to Vers once |
 | 403 | `not_member` | No enabled invitation and membership in that campaign |
 | 403 | `character_not_allowed` | That character is not the player's, or not in the campaign |
 | 409 | `ambiguous_account` | More than one Vers account uses that email |
+| 409 | `share_inactive` | The share has ended or been replaced |
 | 413 | `too_large` | The request body is over 4 KB |
 | 502 | `sheet_auth_unavailable` | The app's Auth service did not answer |
 | 503 | `unavailable` | Try again later; details are only in the server log |

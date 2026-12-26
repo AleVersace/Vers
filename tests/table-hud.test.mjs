@@ -1,0 +1,321 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { createElement as element } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+import { isHudShortcut, isLibraryPanel, macroAbbreviation, visibleRails, watchHeaderIdle } from "../lib/vers/table-hud.ts";
+
+test("the header fades away from the top edge, ignores mouse motion on the map and stays on for touch", () => {
+  const media = Object.assign(new EventTarget(), { matches: true });
+  const timers = new Map();
+  let next = 0;
+  const view = Object.assign(new EventTarget(), {
+    matchMedia: () => media,
+    setTimeout(run, delay) {
+      assert.equal(delay, 3000);
+      timers.set(++next, run);
+      return next;
+    },
+    clearTimeout(id) { timers.delete(id); },
+  });
+  const advance = () => {
+    for (const [id, run] of timers) {
+      timers.delete(id);
+      run();
+    }
+  };
+  const pointer = (clientY, pointerType = "mouse") =>
+    view.dispatchEvent(Object.assign(new Event("pointermove"), { clientY, pointerType }));
+  const attrs = new Set();
+  const bar = {
+    ownerDocument: { defaultView: view, documentElement: new EventTarget() },
+    getBoundingClientRect: () => ({ bottom: 82 }),
+    querySelector: () => ({ getBoundingClientRect: () => ({ bottom: 134 }) }),
+    matches: () => false,
+    setAttribute: (name) => attrs.add(name),
+    removeAttribute: (name) => attrs.delete(name),
+    hasAttribute: (name) => attrs.has(name),
+  };
+  const stop = watchHeaderIdle(bar);
+  pointer(200);
+  pointer(360);
+  assert.equal(next, 1);
+  assert.equal(attrs.has("data-idle"), false);
+  advance();
+  assert.ok(attrs.has("data-idle"));
+  pointer(140); // Just below the second row of controls.
+  advance();
+  assert.equal(attrs.has("data-idle"), false);
+  pointer(290);
+  pointer(5);
+  advance();
+  assert.equal(attrs.has("data-idle"), false);
+  pointer(300);
+  advance();
+  assert.ok(attrs.has("data-idle"));
+  pointer(270, "touch");
+  advance();
+  assert.equal(attrs.has("data-idle"), false);
+  pointer(300);
+  stop();
+  pointer(1);
+  pointer(350);
+  assert.equal(timers.size, 0);
+  assert.equal(attrs.has("data-idle"), false);
+});
+
+test("H toggles the table only outside editors and browser shortcuts", (context) => {
+  const original = globalThis.Element;
+  globalThis.Element = class {
+    constructor(container) {
+      this.container = container;
+    }
+    closest(selector) {
+      return selector.includes(this.container) ? this : null;
+    }
+  };
+  context.after(() => {
+    if (original === undefined) delete globalThis.Element;
+    else globalThis.Element = original;
+  });
+  const key = { key: "h", target: new Element("canvas") };
+  assert.ok(isHudShortcut(key));
+  assert.ok(isHudShortcut({ key: "H", shiftKey: true }));
+  assert.equal(isHudShortcut({ ...key, key: "Home" }), false);
+  for (const flag of ["repeat", "isComposing", "defaultPrevented", "metaKey", "altKey", "ctrlKey"]) {
+    assert.equal(isHudShortcut({ ...key, [flag]: true }), false, flag);
+  }
+  for (const parent of [
+    "textarea",
+    "input",
+    "select",
+    "[contenteditable]",
+    '[role="dialog"]',
+    '[role="textbox"]',
+    '[role="combobox"]',
+  ]) {
+    assert.equal(isHudShortcut({ ...key, target: new Element(parent) }), false, parent);
+  }
+});
+
+test("temporary panel shortcuts respect floating placements and the saved rail layout", () => {
+  for (const left of [true, false]) {
+    for (const right of [true, false]) {
+      const original = { left: !left, right: !right };
+      assert.deepEqual(visibleRails(left, right, "right"), { left: false, right: true });
+      assert.deepEqual(visibleRails(left, right, "left"), { left: true, right: false });
+      assert.deepEqual(visibleRails(left, right, "floating"), original);
+      assert.deepEqual(visibleRails(left, right, null), original);
+    }
+  }
+  for (const id of ["asset-library", "campaign-assets", "scene", "characters-list"]) {
+    assert.ok(isLibraryPanel(id));
+  }
+  for (const id of ["initiative", "token", "rolls", "scenes-list", null]) {
+    assert.equal(isLibraryPanel(id), false);
+  }
+  assert.deepEqual(visibleRails(false, false, null, true), { left: true, right: false });
+  assert.deepEqual(visibleRails(false, false, "right", true), { left: false, right: true });
+  assert.deepEqual(visibleRails(false, false, null, false), { left: true, right: true });
+});
+
+// Render the real TSX so these tests exercise the production section, card and
+// permissions branches without starting a server or connecting to a campaign.
+const require = createRequire(import.meta.url);
+function component(name) {
+  const file = new URL(`../app/table/${name}.tsx`, import.meta.url);
+  const compiled = ts.transpileModule(readFileSync(file, "utf8"), {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  }).outputText;
+  const exports = {};
+  new Function("require", "exports", compiled)((id) => {
+    if (id === "./Ornaments") return ornaments;
+    if (id.startsWith("@/lib/")) return require(`../${id.slice(2)}.ts`);
+    return require(id);
+  }, exports);
+  return exports;
+}
+const ornaments = component("Ornaments");
+const { MacroTray } = component("MacroTray");
+const { TokenLabel, CharacterCard, RollCard, RollBreakdown } = component("TableCards");
+const { QuickDieCount } = component("QuickDieCount");
+const { TurnOrder, TableHeader } = component("TableHeader");
+
+test("the number of dice is directly editable between bounded step buttons", () => {
+  for (const count of [1, 13, 50]) {
+    const html = renderToStaticMarkup(element(QuickDieCount, { count, onChange() {} }));
+    assert.doesNotMatch(html, /<select|<option/);
+    assert.match(html, /<label for="quick-die-count"/);
+    assert.match(html, /<input id="quick-die-count" type="number" inputMode="numeric" min="1" max="50" step="1"/);
+    assert.match(html, new RegExp(`value="${count}"`));
+    const buttons = html.match(/<button[^>]+>/g);
+    assert.equal(buttons.length, 2);
+    assert.equal(buttons[0].includes("disabled"), count === 1);
+    assert.equal(buttons[1].includes("disabled"), count === 50);
+  }
+});
+
+test("players can open the initiative panel without being given the master advance control", () => {
+  const idle = renderToStaticMarkup(element(TableHeader, { campaign: "Test", master: true }));
+  assert.doesNotMatch(idle, /v-turns|v-round/);
+  assert.match(idle, /data-open="initiative"/);
+  for (const master of [false, true]) {
+    const turns = renderToStaticMarkup(element(TurnOrder, {
+      state: { is_running: true, current_entry_id: "a", round: 2 },
+      entries: [{ id: "a", group_name: "Archers", initiative: 18 }],
+      tokens: [], dead: new Set(), canAdvance: master, onAdvance: master ? () => {} : undefined,
+    }));
+    assert.match(turns, /v-round/);
+    assert.match(turns, /aria-current="true"/);
+    assert.equal(turns.includes("v-advance"), master);
+  }
+});
+
+test("the name plate preserves the large portrait, hides missing fields and respects token overrides", () => {
+  const sheet = { hp_current: 23, hp_max: 40, temp_hp: 5, armor_class: 21 };
+  const render = (values, sheetVitals, showStats = true) => renderToStaticMarkup(element(CharacterCard, {
+    token: { name: "Ash", hp_current: null, hp_max: null, temp_hp: null, armor_class: null, ...values },
+    sheetVitals, showStats,
+  }));
+  for (const card of [render({}), render({}, sheet, false), render({ temp_hp: 0 })]) {
+    assert.match(card, /v-frame large/);
+    assert.match(card, /data-name-only="true"/);
+    assert.match(card, /<strong>Ash<\/strong>/);
+    assert.doesNotMatch(card, /v-life|v-gauge|v-armor/);
+  }
+  assert.doesNotMatch(render({ armor_class: 10 }), /v-life|v-gauge|data-name-only/);
+  assert.match(render({ armor_class: 10 }), /v-armor/);
+  assert.match(render({ hp_current: 0 }), /<b>0<\/b>/);
+  assert.doesNotMatch(render({ hp_current: 0 }), /v-gauge|v-armor/);
+  assert.doesNotMatch(render({ hp_max: 40 }), /v-gauge|v-armor/);
+  assert.match(render({}, sheet), /<b>23<\/b> \/ 40<i> \+5<\/i>/);
+  const mixed = render({ hp_current: 0, temp_hp: 0, armor_class: 17 }, sheet);
+  assert.match(mixed, /<b>0<\/b> \/ 40/);
+  assert.match(mixed, /width:0%/);
+  assert.match(mixed, /<\/svg>17<\/span>/);
+  assert.doesNotMatch(mixed, /\+5|<b>23|<\/svg>21/);
+});
+
+function renderTray(uncategorized, sections, expanded) {
+  return renderToStaticMarkup(
+    element(MacroTray, {
+      character: "Character",
+      uncategorized,
+      sections,
+      expanded,
+      reveal: null,
+      renderHeading: (category) => element("button", null, category.name),
+      renderMacro: ({ id, name }) => element("button", { key: id, title: name }, macroAbbreviation(name)),
+      createButton: element("button", null, "Create"),
+    }),
+  );
+}
+
+test("all assigned and unassigned macros remain available beyond two rows", () => {
+  const macros = Array.from({ length: 41 }, (_, i) => ({ id: i, name: `Prova ${i}` }));
+  const sections = [
+    { category: { id: "a", name: "Armi" }, macros },
+    { category: { id: "b", name: "Magie" }, macros: [{ id: 42, name: "Gelo" }] },
+  ];
+  const free = [{ id: 43, name: "Lama ardente" }];
+  const open = renderTray(free, sections, ["a", "b"]);
+  assert.match(open, /Senza sezione/);
+  assert.match(open, /title="Lama ardente">LAM</);
+  assert.equal(open.match(/>PRO</g).length, 41);
+  assert.match(open, /title="Gelo">GEL</);
+  const closed = renderTray(free, sections, ["b"]);
+  assert.match(closed, /Armi/);
+  assert.doesNotMatch(closed, />PRO</);
+  assert.match(closed, />LAM</);
+  assert.match(closed, />GEL</);
+  assert.doesNotMatch(renderTray([], sections, []), /Senza sezione/);
+  assert.match(renderTray([], [], []), />Create</);
+  assert.equal(macroAbbreviation("  àncora "), "ÀNC");
+  assert.equal(macroAbbreviation("CA"), "CA");
+});
+
+test("the HUD respects hidden token stats and private macro names", () => {
+  const token = { name: "Scout", hp_current: 41, hp_max: 53, armor_class: 19, temp_hp: 7 };
+  for (const showStats of [false, true]) {
+    const card = renderToStaticMarkup(element(CharacterCard, { token, showStats }));
+    assert.match(card, /Scout/);
+    assert.equal(card.includes("v-life"), showStats);
+    assert.equal(card.includes("v-armor"), showStats);
+    const label = renderToStaticMarkup(element(TokenLabel, { token, showStats }));
+    assert.equal(label.includes("stroke-dasharray"), showStats);
+    const entry = {
+      id: "roll",
+      roll_kind: "macro",
+      actor_name: token.name,
+      roll_name: "Secret",
+      formula: "2d6 + d10",
+      total: 14,
+      breakdown: "4 + 4 + 6",
+    };
+    const log = renderToStaticMarkup(element(RollCard, { entry, showName: showStats }));
+    assert.equal(log.includes("Secret"), showStats);
+    assert.match(log, /Scout/);
+  }
+});
+
+test("the latest roll shows the complete history breakdown without revealing a private name", () => {
+  const entry = {
+    id: "latest",
+    roll_kind: "macro",
+    actor_name: "Scout",
+    roll_name: "Private macro",
+    formula: "d10 + d6 − 2 + BT (d4 + 3)",
+    breakdown: "original roll",
+    total: 14,
+    details: {
+      system: "pf2e",
+      comparison: {
+        mode: "adv",
+        rolls: [{ dice: [2, 1], total: 3 }, { dice: [7, 4], total: 11 }],
+        selected: 1,
+      },
+      dice: [
+        { sides: 10, result: 7, damage_type: "electricity" },
+        { sides: 6, result: 4, damage_type: "fire" },
+        { sides: 4, result: 2, damage_type: "fire", temporary: true },
+      ],
+      bonuses: [
+        { value: -2, damage_type: "electricity" },
+        { value: 3, damage_type: "bleed", temporary: true },
+      ],
+    },
+  };
+  const history = renderToStaticMarkup(element(RollBreakdown, { entry }));
+  const card = renderToStaticMarkup(element(RollCard, { entry, showName: false }));
+  assert.ok(card.includes(history));
+  assert.doesNotMatch(card, /Private macro/);
+  assert.match(card, /Scout/);
+  assert.match(card, /ADV · dadi 3 \/ 11 → tiro 2: 11/);
+  assert.match(card, /Elettricità.*−2.*= 5.*Fuoco.*= 6.*Sanguinamento.*= 3/);
+  assert.equal(card.match(/<sup>BT<\/sup>/g).length, 2);
+  assert.match(card, /<b>14<\/b>/);
+});
+
+test("the latest quick roll includes every die even at the 50-dice limit", () => {
+  const results = Array.from({ length: 50 }, (_, index) => index % 20 + 1);
+  const total = results.reduce((sum, value) => sum + value, 0);
+  const entry = {
+    id: "pool",
+    roll_kind: "quick_die",
+    roller_name: "Player",
+    formula: "50d20",
+    breakdown: `50d20: ${results.join(" + ")} = ${total}`,
+    total,
+    details: { dice: results.map((result) => ({ sides: 20, result })), bonuses: [] },
+  };
+  const html = renderToStaticMarkup(element(RollCard, { entry }));
+  assert.ok(html.includes(`<code>${entry.breakdown}</code>`));
+  assert.doesNotMatch(html, /v-damage-row/);
+  assert.match(html, /Player/);
+});

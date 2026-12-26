@@ -33,6 +33,22 @@ export function sheetApiDependencies(): SheetApiDependencies {
       if (error) throw failure(error);
       return data as SheetLinkOptions;
     },
+    async writeVitals(appId, email, request) {
+      const { vitals } = request;
+      const { error } = await admin.rpc("write_sheet_vitals", {
+        target_app: appId,
+        account_email: email,
+        target_campaign: request.campaignId,
+        target_character: request.characterId,
+        target_share: request.shareId,
+        operation: request.operation,
+        current_hp: vitals?.hp_current ?? null,
+        maximum_hp: vitals?.hp_max ?? null,
+        temporary_hp: vitals?.temp_hp ?? null,
+        armor: vitals?.armor_class ?? null,
+      });
+      if (error) throw failure(error);
+    },
     async recordRoll(roll) {
       const { data, error } = await admin.rpc("record_sheet_roll", {
         target_app: roll.appId,
