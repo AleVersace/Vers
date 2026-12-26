@@ -12,6 +12,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useId,
   useMemo,
   useRef,
@@ -22,11 +23,24 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { TableHeader, TurnOrder } from "./table/TableHeader";
+import { TableIcon, CloseMark } from "./table/Ornaments";
+import { CharacterCard, RollCard, RollBreakdown, TokenLabel } from "./table/TableCards";
+import { LibraryTabs, RailHeading } from "./table/TablePanels";
+import { MacroTray } from "./table/MacroTray";
+import { QuickDieCount } from "./table/QuickDieCount";
+import { useTableHud } from "./table/useTableHud";
+import { useSheetVitals } from "./table/useSheetVitals";
+import {
+  isLibraryPanel,
+  macroAbbreviation,
+  visibleRails,
+  type TablePanelId as FloatingPanelId,
+} from "@/lib/vers/table-hud";
 import { MacroDockRow } from "./MacroDockRow";
 import { MacroRollModeBadge, MacroRollModeOptions } from "./MacroRollModeControls";
 import {
   macroRollComparisonSummary,
-  MAX_QUICK_DICE_COUNT,
   normalizeQuickDiceCount,
   quickDiceFormula,
   rollMacroDice,
@@ -42,7 +56,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { refreshAssetUrls, type AssetUrlLease } from "@/lib/vers/asset-urls";
 import { ASSET_BUCKET } from "@/lib/vers/storage";
 import { readBrowserPreference } from "@/lib/vers/browser-preferences";
-import { DAMAGE_TYPES, rollDamageTypeLabel } from "@/lib/vers/damage-types";
+import { DAMAGE_TYPES } from "@/lib/vers/damage-types";
 import {
   beginLatestLoad,
   createKeyedTaskQueue,
@@ -151,6 +165,7 @@ interface MacroRollResult {
   rollId: number;
   macroId: string;
   macroName: string;
+  formula?: string;
   total: number;
   breakdown: string;
   rolling: boolean;
@@ -248,16 +263,6 @@ interface CategoryEditorState {
   source: MacroMenuSource;
   name: string;
 }
-
-type FloatingPanelId =
-  | "token"
-  | "initiative"
-  | "rolls"
-  | "scene"
-  | "scenes-list"
-  | "characters-list"
-  | "campaign-assets"
-  | "asset-library";
 
 interface FloatingPanelLayout {
   x: number;
@@ -486,59 +491,6 @@ const normalizeDamageTypes = (
 
 const damageTypeLabel = (value: DamageTypeValue) =>
   DAMAGE_TYPES.find((damageType) => damageType.value === value)?.label ?? "";
-
-// One line per die and per bonus, sorted by damage type with a subtotal per
-// type, so the Master reads same-type damage already summed. A roll sent by a
-// Pathfinder sheet keeps Pathfinder's damage types.
-const damageRollBreakdownLines = (details: DiceRollLogEntry["details"]) => {
-  const label = (type: string) => {
-    const text = type ? rollDamageTypeLabel(type, details?.system) : "";
-    return text ? t(text) : "";
-  };
-  const items = [
-    ...(details?.dice ?? []).map((die, index) => ({
-      key: `die-${index}`,
-      type: die.damage_type,
-      value: die.result,
-      text: `d${die.sides} → ${die.result}`,
-      temporary: die.temporary,
-    })),
-    ...(details?.bonuses ?? []).map((bonus, index) => ({
-      key: `bonus-${index}`,
-      type: bonus.damage_type,
-      value: bonus.value,
-      text:
-        bonus.value >= 0 ? `+${bonus.value}` : `−${Math.abs(bonus.value)}`,
-      temporary: bonus.temporary,
-    })),
-  ];
-  const typeOrder = [...new Set(items.map((item) => item.type))].sort(
-    (a, b) => {
-      if (!a) return 1;
-      if (!b) return -1;
-      return label(a).localeCompare(label(b), uiLocale());
-    },
-  );
-  const lines: Array<{ key: string; text: string; subtotal?: boolean }> = [];
-  for (const type of typeOrder) {
-    const group = items.filter((item) => item.type === type);
-    for (const item of group) {
-      lines.push({
-        key: item.key,
-        text: `${item.text}${
-          label(item.type) ? ` · ${label(item.type)}` : ""
-        }${item.temporary ? ` · ${t("BT")}` : ""}`,
-      });
-    }
-    const sum = group.reduce((total, item) => total + item.value, 0);
-    lines.push({
-      key: `subtotal-${type || "none"}`,
-      text: `= ${sum}${label(type) ? ` ${label(type)}` : ""}`,
-      subtotal: true,
-    });
-  }
-  return lines;
-};
 
 const damageTypeSuffix = (value: DamageTypeValue) => {
   const label = damageTypeLabel(value);
@@ -855,14 +807,14 @@ const readRightRailCollapsed = (value: unknown) =>
   (value.version === 2 || value.version === 3 || value.version === 4) &&
   typeof value.rightRailCollapsed === "boolean"
     ? value.rightRailCollapsed
-    : false;
+    : true;
 
 const readLeftRailCollapsed = (value: unknown) =>
   isRecord(value) &&
   (value.version === 3 || value.version === 4) &&
   typeof value.leftRailCollapsed === "boolean"
     ? value.leftRailCollapsed
-    : false;
+    : true;
 
 const PANEL_TITLES: Record<FloatingPanelId, string> = {
   token: "Token",
@@ -977,6 +929,7 @@ function FloatingPanel({
 
   return (
     <section
+      data-v-panel={id}
       className={`floating-panel ${layout.collapsed ? "collapsed" : ""} ${
         isDragSource ? "is-drag-source" : ""
       }`}
@@ -1054,6 +1007,7 @@ function FloatingPanel({
 
 interface DockablePanelHostProps extends FloatingPanelProps {
   placement: PanelDockPlacement;
+  singlePanel: FloatingPanelId | null;
   draggedPanelId: FloatingPanelId | null;
   floatingLayerTarget: HTMLElement | null;
   leftRailTarget: HTMLElement | null;
@@ -1067,6 +1021,7 @@ interface DockablePanelHostProps extends FloatingPanelProps {
 
 function DockablePanelHost({
   placement,
+  singlePanel,
   draggedPanelId,
   floatingLayerTarget,
   leftRailTarget,
@@ -1135,6 +1090,8 @@ function DockablePanelHost({
 
   return createPortal(
     <section
+      data-v-panel={id}
+      hidden={!!singlePanel && singlePanel !== id}
       className={`docked-rail-panel docked-${placement.mode}-panel ${
         layout.collapsed ? "collapsed" : ""
       } ${draggedPanelId === id ? "is-drag-source" : ""} ${
@@ -1794,9 +1751,6 @@ const tokenValuesMatch = (serverValue: unknown, localValue: unknown) => {
   return Object.is(serverValue, localValue);
 };
 
-const macroAbbreviation = (name: string) =>
-  name.trim().slice(0, 3).toLocaleUpperCase("it");
-
 const macroExpression = (diceSides: number[], bonuses: number[]) => {
   const diceCounts = new Map<number, number>();
   for (const sides of diceSides) {
@@ -1885,14 +1839,15 @@ export function VersTable({
   const [tokenSelectionBox, setTokenSelectionBox] =
     useState<TokenSelectionBox | null>(null);
   const [tool, setTool] = useState<Tool>("select");
-  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [panelShortcut, setPanelShortcut] = useState<FloatingPanelId | null>(null);
+  const [leftCollapsed, setLeftCollapsed] = useState(true);
   const [floatingPanelLayouts, setFloatingPanelLayouts] =
     useState<FloatingPanelLayouts>(() =>
       defaultFloatingPanelLayouts({ width: 1440, height: 900 }),
     );
   const [panelDockPlacements, setPanelDockPlacements] =
     useState<PanelDockPlacements>(() => defaultPanelDockPlacements());
-  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(true);
   const [draggedPanelId, setDraggedPanelId] =
     useState<FloatingPanelId | null>(null);
   const [floatingLayerTarget, setFloatingLayerTarget] =
@@ -2023,6 +1978,11 @@ export function VersTable({
   const [categoryEditor, setCategoryEditor] =
     useState<CategoryEditorState | null>(null);
   const [savingCategory, setSavingCategory] = useState(false);
+  const [revealMacro, setRevealMacro] = useState<{
+    characterId: string;
+    categoryId: string | null;
+    name?: string;
+  } | null>(null);
   const [macroEditorOpen, setMacroEditorOpen] = useState(false);
   const [editingMacroId, setEditingMacroId] = useState<string | null>(null);
   const [macroName, setMacroName] = useState("");
@@ -2386,6 +2346,12 @@ export function VersTable({
     selectedToken &&
       (hasMasterAccess || selectedToken.owner_user_id === user.uid),
   );
+  const sheetVitals = useSheetVitals(
+    supabase,
+    canViewSelectedTokenStats && selectedTokenCharacter?.kind === "player"
+      ? selectedToken
+      : null,
+  );
   const editingCharacter =
     knownCharacters.find((character) => character.id === editingCharacterId) ??
     null;
@@ -2415,16 +2381,20 @@ export function VersTable({
     return scenes.filter((scene) => scene.id === campaign.player_scene_id);
   }, [campaign.player_scene_id, playerView, scenes]);
 
+  const runningInitiative =
+    initiativeState?.is_running && initiativeState.scene_id === activeScene?.id
+      ? initiativeState
+      : null;
   const sortedInitiative = useMemo(
     () =>
       initiative
-        .filter((entry) => !entry.group_entry_id)
+        .filter((entry) => entry.scene_id === activeScene?.id && !entry.group_entry_id)
         .sort(
           (left, right) =>
             (right.initiative ?? -999) - (left.initiative ?? -999) ||
             left.sort_order - right.sort_order,
         ),
-    [initiative],
+    [initiative, activeScene?.id],
   );
   const initiativeMembersByGroup = useMemo(() => {
     const grouped = new Map<string, InitiativeEntry[]>();
@@ -2691,13 +2661,14 @@ export function VersTable({
     floatingPanelLayoutsRef.current = next;
     panelDockPlacementsRef.current = nextDocking;
     macroDockOrderRef.current = [QUICK_DIE_DOCK_ID];
-    leftCollapsedRef.current = false;
-    rightCollapsedRef.current = false;
+    leftCollapsedRef.current = true;
+    rightCollapsedRef.current = true;
+    setPanelShortcut(null);
     setFloatingPanelLayouts(next);
     setPanelDockPlacements(nextDocking);
     setMacroDockOrder(macroDockOrderRef.current);
-    setLeftCollapsed(false);
-    setRightCollapsed(false);
+    setLeftCollapsed(true);
+    setRightCollapsed(true);
     saveFloatingPanelLayouts();
     notify("Layout pannelli ripristinato");
   }, [notify, saveFloatingPanelLayouts]);
@@ -3094,35 +3065,32 @@ export function VersTable({
   }, [accountMenuOpen]);
 
   useEffect(() => {
-    if (!macroMenu) return;
-    const closeMacroMenu = (event: globalThis.PointerEvent) => {
+    if (!macroMenu && !categoryMenu) return;
+    const dismiss = () => {
+      setMacroMenu(null);
+      setCategoryMenu(null);
+    };
+    const outside = (event: globalThis.PointerEvent) => {
       const target = event.target as Node;
       if (
         !macroDockRef.current?.contains(target) &&
         !tokenMacroRef.current?.contains(target)
       ) {
-        setMacroMenu(null);
+        dismiss();
       }
     };
-    document.addEventListener("pointerdown", closeMacroMenu);
-    return () => document.removeEventListener("pointerdown", closeMacroMenu);
-  }, [macroMenu]);
-
-  useEffect(() => {
-    if (!categoryMenu) return;
-    const closeCategoryMenu = (event: globalThis.PointerEvent) => {
-      const target = event.target as Node;
-      if (
-        !macroDockRef.current?.contains(target) &&
-        !tokenMacroRef.current?.contains(target)
-      ) {
-        setCategoryMenu(null);
-      }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      dismiss();
     };
-    document.addEventListener("pointerdown", closeCategoryMenu);
-    return () =>
-      document.removeEventListener("pointerdown", closeCategoryMenu);
-  }, [categoryMenu]);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [macroMenu, categoryMenu]);
 
   useEffect(() => {
     if (!initiativeGroupMenuId) return;
@@ -6274,6 +6242,16 @@ export function VersTable({
         ? current.filter((characterId) => characterId !== character.id)
         : [...current, character.id],
     );
+    if (!closing) {
+      const { uncategorized, sections } = macroSectionsForCharacter(character.id);
+      if (
+        !uncategorized.length &&
+        !sections.some(({ category }) => expandedMacroCategoryIds.includes(category.id))
+      ) {
+        const first = sections.find(({ macros }) => macros.length) ?? sections[0];
+        if (first) setExpandedMacroCategoryIds((ids) => [...ids, first.category.id]);
+      }
+    }
     if (closing) {
       setCollapsedMacroCharacterIds((current) =>
         current.filter((characterId) => characterId !== character.id),
@@ -6372,6 +6350,10 @@ export function VersTable({
         if (result.error) throw result.error;
         const createdId = (result.data as { id?: string } | null)?.id;
         if (createdId) {
+          setRevealMacro({
+            characterId: categoryEditor.characterId,
+            categoryId: createdId,
+          });
           setExpandedMacroCategoryIds((current) =>
             current.includes(createdId) ? current : [...current, createdId],
           );
@@ -6965,6 +6947,14 @@ export function VersTable({
       if (result.error) throw result.error;
 
       await loadCharacterMacros();
+      if (openMacroCharacterIds.includes(characterId)) {
+        if (macroCategoryId) {
+          setExpandedMacroCategoryIds((ids) =>
+            ids.includes(macroCategoryId) ? ids : [...ids, macroCategoryId],
+          );
+        }
+        setRevealMacro({ characterId, categoryId: macroCategoryId, name });
+      }
       closeMacroEditor();
       notify(editingMacro ? "Macro aggiornata" : "Macro creata");
     } catch (reason) {
@@ -7198,6 +7188,7 @@ export function VersTable({
       rollId,
       macroId: macro.id,
       macroName: `${macro.name}${comparison ? ` · ${mode.toUpperCase()}` : ""}`,
+      formula: macro.is_damage_macro ? formula : undefined,
       total,
       breakdown,
       rolling: true,
@@ -8210,9 +8201,9 @@ export function VersTable({
   };
 
   const advanceInitiative = async () => {
-    if (!activeScene || !isMaster || runnableInitiative.length === 0) return;
+    if (!activeScene || !hasMasterAccess || runnableInitiative.length === 0) return;
     const currentIndex = sortedInitiative.findIndex(
-      (entry) => entry.id === initiativeState?.current_entry_id,
+      (entry) => entry.id === runningInitiative?.current_entry_id,
     );
     let nextEntry = runnableInitiative[0];
     let wrapped = false;
@@ -8229,7 +8220,7 @@ export function VersTable({
     }
     const nextState: InitiativeState = {
       scene_id: activeScene.id,
-      round: (initiativeState?.round ?? 1) + (wrapped ? 1 : 0),
+      round: (runningInitiative?.round ?? 1) + (wrapped ? 1 : 0),
       current_entry_id: nextEntry.id,
       is_running: true,
     };
@@ -8237,11 +8228,14 @@ export function VersTable({
     const result = await supabase
       .from("initiative_state")
       .upsert(nextState, { onConflict: "scene_id" });
-    if (result.error) setError(result.error.message);
+    if (result.error) {
+      setInitiativeState((current) => current === nextState ? initiativeState : current);
+      setError(result.error.message);
+    }
   };
 
   const resetInitiative = async () => {
-    if (!activeScene || !isMaster) return;
+    if (!activeScene || !hasMasterAccess) return;
     const state = {
       scene_id: activeScene.id,
       round: 1,
@@ -8363,6 +8357,7 @@ export function VersTable({
     index: number,
     total: number,
     macroCount: number,
+    tab?: { current: boolean; select: () => void },
   ) => {
     if (
       categoryEditor?.categoryId === category.id &&
@@ -8392,7 +8387,8 @@ export function VersTable({
         <button
           type="button"
           className="macro-category-toggle"
-          onClick={() => toggleCategoryCollapsed(category.id)}
+          onClick={tab?.select ?? (() => toggleCategoryCollapsed(category.id))}
+          aria-current={tab?.current}
           onContextMenu={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -8400,7 +8396,9 @@ export function VersTable({
           }}
           aria-expanded={!collapsed}
           title={
-            collapsed
+            tab && !tab.current && !collapsed
+              ? t("Vai alla sezione {p0}", { p0: category.name })
+              : collapsed
               ? t("Espandi la sezione {p0}", { p0: category.name })
               : t("Comprimi la sezione {p0}", { p0: category.name })
           }
@@ -8450,7 +8448,11 @@ export function VersTable({
         className={`macro-category-add ${source}`}
         onClick={() => openCategoryCreator(character.id, source)}
         title={t("Nuova sezione per le macro di {p0}", { p0: character.name })}
-      >{t("＋ Sezione")}</button>
+      >
+        {source === "board"
+          ? <><TableIcon name="plus" size={15} />{t("Nuova sezione")}</>
+          : t("＋ Sezione")}
+      </button>
     );
   };
 
@@ -8593,6 +8595,8 @@ export function VersTable({
         <button
           type="button"
           className={`macro-diamond ${menuOpen ? "active" : ""}`}
+          data-macro-name={source === "board" ? macro.name : undefined}
+          aria-describedby={source === "board" ? `macro-tip-${macro.id}` : undefined}
           onClick={() => rollMacro(macro, source)}
           onPointerDown={(event) => {
             if (event.button === 2) event.stopPropagation();
@@ -8616,16 +8620,31 @@ export function VersTable({
           aria-haspopup="menu"
           aria-expanded={menuOpen}
         >
-          <span>{macroAbbreviation(macro.name)}</span>
+          {source === "board" ? (
+            <span className="v-key-copy">
+              <b>{macroAbbreviation(macro.name)}</b>
+              {(hasTemporaryBonus || mode !== "normal") && (
+                <small aria-hidden="true">
+                  {hasTemporaryBonus && <i>{t("BT")}</i>}
+                  {mode !== "normal" && <i className={mode}>{mode.toUpperCase()}</i>}
+                </small>
+              )}
+            </span>
+          ) : <span>{macroAbbreviation(macro.name)}</span>}
         </button>
-        {hasTemporaryBonus && (
-          <span className="macro-temporary-badge" aria-hidden="true">{t("BT")}</span>
-        )}
-        <MacroRollModeBadge mode={mode} />
-        {source === "board" && (
-          <span className="macro-board-tooltip" role="tooltip">
-            {macro.name}{mode !== "normal" ? ` · ${mode.toUpperCase()}` : ""}
+        {source === "board" ? (
+          <span className="macro-board-tooltip" role="tooltip" id={`macro-tip-${macro.id}`}>
+            <strong>{macro.name}{mode !== "normal" ? ` · ${mode.toUpperCase()}` : ""}</strong>
+            <small>{baseExpression}</small>
+            {hasTemporaryBonus && <small>{t("BT · ")}{temporaryExpression}</small>}
           </span>
+        ) : (
+          <>
+            {hasTemporaryBonus && (
+              <span className="macro-temporary-badge" aria-hidden="true">{t("BT")}</span>
+            )}
+            <MacroRollModeBadge mode={mode} />
+          </>
         )}
         {menuOpen && renderMacroActionMenu(macro, source)}
       </div>
@@ -8663,6 +8682,147 @@ export function VersTable({
     </div>
   );
 
+  // Contextual shortcuts expose the existing dock, including a user's custom
+  // placement. They do not persist a new sidebar layout just to show one tool.
+  const dialogOpen = Boolean(
+    profileOpen ||
+      characterCreatorOpen ||
+      uploading ||
+      (macroEditorOpen && macroEditorCharacter) ||
+      (temporaryBonusMacro && temporaryBonusCharacter),
+  );
+  const { hidden: hudHidden, compact } = useTableHud(loading || dialogOpen);
+  const focusedPanel =
+    panelShortcut && availablePanelIds.includes(panelShortcut) ? panelShortcut : null;
+  const focusedSide = focusedPanel ? panelDockPlacements[focusedPanel].mode : null;
+  const rails = visibleRails(leftCollapsed, rightCollapsed, focusedSide, compact);
+  const singlePanel = focusedSide !== "floating" && !draggedPanelId ? focusedPanel : null;
+  const libraryOpen = isLibraryPanel(focusedPanel);
+  const librarySide = libraryOpen && !draggedPanelId ? focusedSide : null;
+  const manyDocks = openMacroCharacters.length > 1;
+  const lastRoll = diceRollLog[0];
+  const rollPortrait =
+    lastRoll?.roll_kind === "macro" && lastRoll.character_id
+      ? revealedTokens.find((token) => token.character_id === lastRoll.character_id)
+          ?.imageUrl
+      : null;
+
+  const openPanel = (id: FloatingPanelId, toggle = true) => {
+    if (!availablePanelIds.includes(id)) return;
+    const layout = floatingPanelLayouts[id];
+    const floating = panelDockPlacements[id].mode === "floating";
+    if (toggle && !floating && focusedPanel === id && !layout.collapsed) {
+      setPanelShortcut(null);
+      return;
+    }
+    if (layout.collapsed) {
+      updateFloatingPanelLayout(
+        id,
+        normalizeFloatingPanelLayout({ ...layout, collapsed: false }),
+      );
+    }
+    if (floating) focusFloatingPanel(id);
+    setPanelShortcut(id);
+  };
+  const showRail = (side: "left" | "right") => {
+    setPanelShortcut(null);
+    if (side === "left" && leftCollapsed) toggleLeftRail();
+    if (side === "right" && rightCollapsed) toggleRightRail();
+    if (compact) {
+      if (side === "left" && !rightCollapsed) toggleRightRail();
+      if (side === "right" && !leftCollapsed) toggleLeftRail();
+    }
+  };
+  const closeRail = (side: "left" | "right") => {
+    setPanelShortcut(null);
+    if (side === "left" && !leftCollapsed) toggleLeftRail();
+    if (side === "right" && !rightCollapsed) toggleRightRail();
+  };
+  const libraryTabs =
+    hasMasterAccess && libraryOpen && focusedPanel ? (
+      <LibraryTabs active={focusedPanel} onSelect={(id) => openPanel(id, false)} />
+    ) : null;
+  const selectInitiativeToken = (token: Token) => {
+    setSelectedTokenId(token.id);
+    setInspectedTokenId(token.id);
+    setSelectedTokenIds([]);
+  };
+
+  useEffect(() => {
+    if (!focusedPanel || dialogOpen || hudHidden || draggedPanelId) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("input,textarea,select,[contenteditable]")
+      )
+        return;
+      if (
+        accountMenuOpen ||
+        macroMenu ||
+        categoryMenu ||
+        categoryEditor ||
+        quickDiePickerOpen ||
+        drawToolMenuOpen ||
+        eraserMenuOpen ||
+        fogBrushMenuTool ||
+        initiativeGroupMenuId
+      )
+        return;
+      setPanelShortcut(null);
+      if (libraryOpen)
+        document
+          .querySelector<HTMLButtonElement>(".vers-shell .v-library")
+          ?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [
+    focusedPanel,
+    dialogOpen,
+    hudHidden,
+    draggedPanelId,
+    accountMenuOpen,
+    macroMenu,
+    categoryMenu,
+    categoryEditor,
+    quickDiePickerOpen,
+    drawToolMenuOpen,
+    eraserMenuOpen,
+    fogBrushMenuTool,
+    initiativeGroupMenuId,
+    libraryOpen,
+  ]);
+
+  useLayoutEffect(() => {
+    if (macroMenu?.source !== "token" && categoryMenu?.source !== "token") return;
+    const menu = tokenMacroRef.current?.querySelector<HTMLElement>(
+      ".macro-action-menu.token",
+    );
+    if (!menu) return;
+    const pane = menu.closest<HTMLElement>(".detail-content");
+    if (pane?.clientHeight)
+      menu.style.maxHeight = `${Math.max(80, pane.clientHeight - 12)}px`;
+    menu.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [macroMenu, categoryMenu]);
+
+  const previousDocks = useRef<string[]>([]);
+  useLayoutEffect(() => {
+    const added = openMacroCharacterIds.find((id) => !previousDocks.current.includes(id));
+    previousDocks.current = openMacroCharacterIds;
+    const row = macroDockRef.current;
+    if (!row || !added || row.scrollWidth <= row.clientWidth) return;
+    const dock = Array.from(row.children).find(
+      (element) =>
+        element.getAttribute("data-macro-dock-id") === characterMacroDockId(added),
+    );
+    if (!dock) return;
+    // Reveal the new dock without scrolling the table or any ancestor.
+    const bounds = row.getBoundingClientRect();
+    const target = dock.getBoundingClientRect();
+    if (target.left < bounds.left) row.scrollLeft += target.left - bounds.left;
+    else if (target.right > bounds.right) row.scrollLeft += target.right - bounds.right;
+  }, [openMacroCharacterIds]);
   if (loading) {
     return (
       <main className="table-loading">
@@ -8675,8 +8835,13 @@ export function VersTable({
 
   return (
     <main
-      className={`vers-shell ${leftCollapsed ? "left-is-collapsed" : ""} ${
-        rightCollapsed ? "right-is-collapsed" : ""
+      data-hud-hidden={hudHidden || undefined}
+      aria-keyshortcuts="H"
+      data-v-library={librarySide || undefined}
+      className={`vers-shell cattedrale ${compact || manyDocks ? "v-compact" : ""} ${
+        manyDocks ? "v-several" : ""
+      } ${!rails.left ? "left-is-collapsed" : ""} ${
+        !rails.right ? "right-is-collapsed" : ""
       }`}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes(PANEL_DRAG_MIME)) return;
@@ -8685,20 +8850,72 @@ export function VersTable({
       }}
       onDrop={dropPanelAsFloating}
     >
-      <header className="table-topbar">
-        <button className="table-brand" onClick={onBack}>
-          <span className="brand-rune small">V</span>
-          <span>
-            <strong>Vers</strong>
-            <small>{campaign.name}</small>
-          </span>
-        </button>
-
-        <div className="active-scene-heading">
-          <span>{playerView ? t("Vista giocatori") : t("Vista Master")}</span>
-          <strong>{activeScene?.name ?? t("Nessuna scena")}</strong>
-        </div>
-
+      <TableHeader
+        campaign={campaign.name}
+        scene={activeScene?.name}
+        master={hasMasterAccess}
+        connection={realtimeStatus}
+        onBack={onBack}
+        onOpen={openPanel}
+        libraryOpen={libraryOpen}
+        onLibrary={() => {
+          if (libraryOpen) setPanelShortcut(null);
+          else openPanel(hasMasterAccess ? "asset-library" : "characters-list");
+        }}
+        panelsOpen={rails.right && !focusedPanel}
+        onPanels={() => {
+          if (rails.right && !focusedPanel) closeRail("right");
+          else showRail("right");
+        }}
+        hudHidden={hudHidden}
+        turnKey={
+          runningInitiative
+            ? `${runningInitiative.scene_id}:${runningInitiative.round}:${runningInitiative.current_entry_id}`
+            : undefined
+        }
+        zoomControls={
+          <div className="board-status">
+            <span>
+              <strong>{activeScene?.name ?? t("Nessuna scena")}</strong>
+              <small>
+                {activeScene
+                  ? t("{p0} {p1} per casella · selezione multipla trascinando sul vuoto · tasto destro per spostare", { p0: activeScene.distance_per_cell, p1: activeScene.distance_unit })
+                  : t("In attesa")}
+              </small>
+            </span>
+            <span className="zoom-set">
+              <button type="button" aria-label={t("Riduci zoom")} onClick={() => setViewport((current) => ({
+                ...current,
+                zoom: Math.max(0.25, current.zoom - 0.1),
+              }))}>
+                −
+              </button>
+              <strong>{Math.round(zoom * 100)}%</strong>
+              <button type="button" aria-label={t("Aumenta zoom")} onClick={() => setViewport((current) => ({
+                ...current,
+                zoom: Math.min(2, current.zoom + 0.1),
+              }))}>
+                ＋
+              </button>
+            </span>
+          </div>
+        }
+        floatingTabs={librarySide === "floating" && libraryTabs}
+        turns={
+          runningInitiative && (
+            <TurnOrder
+              entries={displayedInitiative}
+              tokens={revealedTokens}
+              state={runningInitiative}
+              dead={deadInitiativeEntryIds}
+              canAdvance={runnableInitiative.length > 0}
+              onAdvance={hasMasterAccess ? advanceInitiative : undefined}
+              onSelect={selectInitiativeToken}
+              onOpen={() => openPanel("initiative")}
+            />
+          )
+        }
+      >
         <div className="table-top-actions">
           <LanguageToggle />
           <SourceLink />
@@ -8706,11 +8923,11 @@ export function VersTable({
             <div className="view-switch">
               <button
                 className={!previewPlayer ? "active" : ""}
-                onClick={() => setPreviewPlayer(false)}
+                onClick={() => { setPanelShortcut(null); setPreviewPlayer(false); }}
               >{t("Master")}</button>
               <button
                 className={previewPlayer ? "active" : ""}
-                onClick={() => setPreviewPlayer(true)}
+                onClick={() => { setPanelShortcut(null); setPreviewPlayer(true); }}
               >{t("Come Player")}</button>
             </div>
           )}
@@ -8792,11 +9009,15 @@ export function VersTable({
             )}
           </div>
         </div>
-      </header>
+      </TableHeader>
 
       <aside
         className={`scene-rail ${playerView ? "characters-only" : ""}`}
       >
+        {rails.left && (
+          <RailHeading side="left" single={!!singlePanel} onClose={() => closeRail("left")} />
+        )}
+        {librarySide === "left" && libraryTabs}
         <div
           ref={setLeftRailTarget}
           className={`rail-panel-stack left-rail-panel-stack ${
@@ -8820,6 +9041,7 @@ export function VersTable({
         </div>
         {isMaster && !playerView && (
           <DockablePanelHost
+            singlePanel={singlePanel}
             id="scenes-list"
             title={t("Scene")}
             subtitle={`${visibleScenes.length}`}
@@ -8840,9 +9062,10 @@ export function VersTable({
                   type="button"
                   onClick={() => void addScene()}
                   title={t("Nuova scena")}
+                  data-v-create=""
                   aria-label={t("Nuova scena")}
                 >
-                  ＋
+                  <TableIcon name="plus" size={14} />{t("Crea")}
                 </button>
             }
           >
@@ -8889,6 +9112,7 @@ export function VersTable({
         )}
 
         <DockablePanelHost
+          singlePanel={singlePanel}
           id="characters-list"
           title={t("PG")}
           subtitle={`${characters.length}`}
@@ -8909,9 +9133,10 @@ export function VersTable({
               type="button"
               onClick={openCharacterCreator}
               title={t("Nuovo personaggio")}
+              data-v-create=""
               aria-label={t("Nuovo personaggio")}
             >
-              ＋
+              <TableIcon name="plus" size={14} />{t("Crea")}
             </button>
           }
         >
@@ -9009,6 +9234,7 @@ export function VersTable({
         </DockablePanelHost>
         {isMaster && !playerView && (
           <DockablePanelHost
+            singlePanel={singlePanel}
             id="campaign-assets"
             title={t("NPC")}
             subtitle={`${campaignNpcs.length}`}
@@ -9050,9 +9276,10 @@ export function VersTable({
                   type="button"
                   onClick={openNpcCreator}
                   title={t("Nuovo NPC")}
+                  data-v-create=""
                   aria-label={t("Nuovo NPC")}
                 >
-                  ＋
+                  <TableIcon name="plus" size={14} />{t("Crea")}
                 </button>
               </>
             }
@@ -9176,6 +9403,7 @@ export function VersTable({
         )}
         {isMaster && !playerView && (
           <DockablePanelHost
+            singlePanel={singlePanel}
             id="asset-library"
             title={t("Asset")}
             subtitle={`${campaignSceneAssets.length}`}
@@ -9205,9 +9433,10 @@ export function VersTable({
                   disabled={uploadingSceneAsset}
                   onClick={() => sceneAssetInputRef.current?.click()}
                   title={t("Carica asset PNG o JPEG")}
+                  data-v-create=""
                   aria-label={t("Carica asset PNG o JPEG")}
                 >
-                  {uploadingSceneAsset ? "…" : "＋"}
+                  {uploadingSceneAsset ? "…" : <><TableIcon name="plus" size={14} />{t("Carica")}</>}
                 </button>
               </>
             }
@@ -9301,17 +9530,93 @@ export function VersTable({
         )}
       </aside>
 
-      <button
-        className="left-collapse"
-        onClick={toggleLeftRail}
-        aria-label={
-          leftCollapsed ? t("Apri pannello laterale") : t("Chiudi pannello laterale")
-        }
-      >
-        {leftCollapsed ? "›" : "‹"}
-      </button>
+      {!rails.left && (
+        <button
+          type="button"
+          className="left-collapse"
+          onClick={() => showRail("left")}
+          aria-label={t("Apri pannello laterale")}
+        >
+          ›
+        </button>
+      )}
 
       <section className="board-stage">
+        <CharacterCard
+          token={selectedToken}
+          showStats={canViewSelectedTokenStats}
+          sheetVitals={sheetVitals}
+          onOpen={() => openPanel(selectedToken ? "token" : "characters-list")}
+          macros={
+            selectedTokenCharacter &&
+            (selectedTokenCharacter.owner_user_id === user.uid ||
+              (hasMasterAccess && selectedTokenCharacter.kind === "npc")) &&
+            !openMacroCharacterIds.includes(selectedTokenCharacter.id)
+              ? {
+                  name: selectedTokenCharacter.name,
+                  open: () => toggleCharacterMacros(selectedTokenCharacter),
+                }
+              : undefined
+          }
+        />
+        <div className="v-roll-stack">
+          <RollCard
+            entry={lastRoll}
+            portrait={rollPortrait}
+            showName={!!lastRoll && canSeeMacroRollName(lastRoll)}
+            color={lastRoll && rollerColor(lastRoll.roller_user_id)}
+            expanded={focusedPanel === "rolls"}
+            onOpen={() => openPanel("rolls")}
+          />
+          {macroRollResult && (
+            <div
+              key={macroRollResult.rollId}
+              className={`macro-roll-result ${
+                macroRollResult.rolling ? "rolling" : "settled"
+              }`}
+              data-current={
+                (lastRoll?.roller_user_id === user.uid && lastRoll.breakdown === macroRollResult.breakdown) ||
+                undefined
+              }
+              role="status"
+              aria-live="polite"
+            >
+              <button
+                type="button"
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeMacroRollResult();
+                }}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  closeMacroRollResult();
+                }}
+                aria-label={t("Chiudi risultato")}
+              >
+                <CloseMark />
+              </button>
+              {macroRollResult.rolling ? (
+                <div className="macro-roll-animation">
+                  <span aria-hidden="true">
+                    <i>4</i>
+                    <i>12</i>
+                    <i>20</i>
+                  </span>
+                  <small>{t("Lancio di ")}{macroRollResult.macroName}…</small>
+                </div>
+              ) : (
+                <div className="macro-roll-content">
+                  <small>{macroRollResult.macroName}</small>
+                  <strong>{macroRollResult.total}</strong>
+                  <span title={localizeRollBreakdown(macroRollResult.breakdown, getLanguage())}>
+                    {localizeRollBreakdown(macroRollResult.formula || macroRollResult.breakdown, getLanguage())}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
         <MacroDockRow
           dockRef={macroDockRef}
           order={macroDockOrder}
@@ -9349,6 +9654,7 @@ export function VersTable({
                     className={`macro-diamond quick-die ${
                       quickDiePickerOpen ? "active" : ""
                     }`}
+                    data-sides={quickDieSides}
                     onClick={rollQuickDie}
                     onPointerDown={(event) => {
                       if (event.button === 2) event.stopPropagation();
@@ -9366,6 +9672,20 @@ export function VersTable({
                   >
                     <span>{t("D")}{quickDieSides}</span>
                   </button>
+                  <button
+                    type="button"
+                    className="v-die-label"
+                    title={t("Configura il dado rapido")}
+                    aria-haspopup="menu"
+                    aria-expanded={quickDiePickerOpen}
+                    onClick={() => {
+                      setMacroMenu(null);
+                      setCategoryMenu(null);
+                      setQuickDiePickerOpen((open) => !open);
+                    }}
+                  >
+                    {quickDieFormula}<TableIcon name="up" size={12} />
+                  </button>
                   {quickDieCount > 1 && (
                     <span className="quick-die-count-badge" aria-hidden="true">
                       ×{quickDieCount}
@@ -9376,34 +9696,7 @@ export function VersTable({
                     <div className="quick-die-menu" role="menu">
                       <strong>{t("Dado rapido")}</strong>
                       <small>{quickDieFormula}{t(" · configura il tiro al volo.")}</small>
-                      <div className="quick-die-count-control">
-                        <label htmlFor="quick-die-count">{t("Numero di dadi")}</label>
-                        <div>
-                          <button
-                            type="button"
-                            aria-label={t("Riduci numero di dadi")}
-                            disabled={quickDieCount <= 1}
-                            onClick={() => chooseQuickDieCount(quickDieCount - 1)}
-                          >−</button>
-                          <select
-                            id="quick-die-count"
-                            value={quickDieCount}
-                            onChange={(event) => chooseQuickDieCount(event.target.value)}
-                          >
-                            {Array.from({ length: MAX_QUICK_DICE_COUNT }, (_, index) => (
-                              <option key={index + 1} value={index + 1}>
-                                {index + 1} {index === 0 ? t("dado") : t("dadi")}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            aria-label={t("Aumenta numero di dadi")}
-                            disabled={quickDieCount >= MAX_QUICK_DICE_COUNT}
-                            onClick={() => chooseQuickDieCount(quickDieCount + 1)}
-                          >＋</button>
-                        </div>
-                      </div>
+                      <QuickDieCount count={quickDieCount} onChange={chooseQuickDieCount} />
                       <div className="quick-die-presets">
                         {QUICK_DIE_PRESETS.map((sides) => (
                           <button
@@ -9469,139 +9762,58 @@ export function VersTable({
                 aria-label={t("Macro di {p0}", { p0: character.name })}
                 key={character.id}
               >
-                <button
-                  type="button"
-                  className="macro-dock-heading"
-                  draggable
-                  onClick={() => toggleMacroColumn(character.id)}
-                  title={t("{p0} macro di {p1} · trascina per riordinare (Alt + frecce)", { p0: collapsed ? t("Espandi") : t("Comprimi"), p1: character.name })}
-                  aria-expanded={!collapsed}
-                >
-                  <strong>{character.name}</strong>
-                  <span aria-hidden="true">{collapsed ? "＋" : "−"}</span>
-                </button>
+                <div className="v-row-top">
+                  <button
+                    type="button"
+                    className="macro-dock-heading"
+                    draggable
+                    onClick={() => toggleMacroColumn(character.id)}
+                    title={t("{p0} macro di {p1} · trascina per riordinare (Alt + frecce)", { p0: collapsed ? t("Espandi") : t("Comprimi"), p1: character.name })}
+                    aria-label={t("Macro di {p0}", { p0: character.name })}
+                    aria-expanded={!collapsed}
+                  >
+                    <strong>{character.name}</strong>
+                    <span aria-hidden="true">{collapsed ? "＋" : "−"}</span>
+                  </button>
+                </div>
 
                 {!collapsed && (
-                  <>
-                    {uncategorized.length > 0 && (
-                      <>
-                        <div className="macro-category-divider board uncategorized">
-                          <span>{t("Senza sezione")}</span>
-                        </div>
-                        <div
-                          className="macro-dock-list"
-                          style={
-                            {
-                              "--macro-row-count": Math.ceil(
-                                uncategorized.length / 2,
-                              ),
-                            } as React.CSSProperties
-                          }
-                        >
-                          {uncategorized.map((macro) =>
-                            renderMacroDiamond(macro, "board"),
-                          )}
-                        </div>
-                      </>
-                    )}
-                    {sections.map(({ category, macros: sectionMacros }, index) => (
-                      <Fragment key={category.id}>
-                        {renderCategoryDivider(
-                          category,
-                          "board",
-                          index,
-                          sections.length,
-                          sectionMacros.length,
-                        )}
-                        {expandedMacroCategoryIds.includes(category.id) &&
-                          (sectionMacros.length > 0 ? (
-                            <div
-                              className="macro-dock-list"
-                              style={
-                                {
-                                  "--macro-row-count": Math.ceil(
-                                    sectionMacros.length / 2,
-                                  ),
-                                } as React.CSSProperties
-                              }
-                            >
-                              {sectionMacros.map((macro) =>
-                                renderMacroDiamond(macro, "board"),
-                              )}
-                            </div>
-                          ) : (
-                            <small className="macro-category-empty">{t("Nessuna macro")}</small>
-                          ))}
-                      </Fragment>
-                    ))}
-                    <div
-                      className="macro-dock-list"
-                      style={
-                        { "--macro-row-count": 1 } as React.CSSProperties
-                      }
-                    >
-                      <div className="macro-diamond-wrap">
-                        <button
-                          type="button"
-                          className="macro-diamond add"
-                          onClick={() => openMacroCreator(character)}
-                          title={t("Nuova macro per {p0}", { p0: character.name })}
-                          aria-label={t("Nuova macro per {p0}", { p0: character.name })}
-                        >
-                          <span>＋</span>
-                        </button>
-                      </div>
-                    </div>
-                    {renderCategoryAddControl(character, "board")}
-                  </>
+                  <MacroTray
+                    character={character.name}
+                    uncategorized={uncategorized}
+                    sections={sections}
+                    expanded={expandedMacroCategoryIds}
+                    editing={!!categoryEditor}
+                    dragType={MACRO_DRAG_MIME}
+                    toggleCategory={toggleCategoryCollapsed}
+                    reveal={revealMacro?.characterId === character.id ? revealMacro : null}
+                    renderMacro={(macro) => renderMacroDiamond(macro, "board")}
+                    renderHeading={(category, index, count, tab) =>
+                      renderCategoryDivider(category, "board", index, sections.length, count, tab)
+                    }
+                    onCloseMenus={closeMenusForDockReorder}
+                    creatingSection={
+                      categoryEditor?.characterId === character.id &&
+                      categoryEditor.source === "board" && categoryEditor.categoryId === null
+                    }
+                    createButton={
+                      <button
+                        type="button"
+                        className="macro-diamond add v-new"
+                        onClick={() => openMacroCreator(character)}
+                        title={t("Nuova macro per {p0}", { p0: character.name })}
+                        aria-label={t("Nuova macro per {p0}", { p0: character.name })}
+                      >
+                        <span><TableIcon name="plus" size={15}/>{t("Nuova macro")}</span>
+                      </button>
+                    }
+                    sectionControl={renderCategoryAddControl(character, "board")}
+                  />
                 )}
               </aside>
             );
           })}
         </MacroDockRow>
-
-        {macroRollResult && (
-          <div
-            key={macroRollResult.rollId}
-            className={`macro-roll-result ${
-              macroRollResult.rolling ? "rolling" : "settled"
-            }`}
-            role="status"
-            aria-live="polite"
-          >
-            <button
-              type="button"
-              onPointerDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                closeMacroRollResult();
-              }}
-              onClick={(event) => {
-                event.stopPropagation();
-                closeMacroRollResult();
-              }}
-              aria-label={t("Chiudi risultato")}
-            >
-              ×
-            </button>
-            {macroRollResult.rolling ? (
-              <div className="macro-roll-animation">
-                <span aria-hidden="true">
-                  <i>4</i>
-                  <i>12</i>
-                  <i>20</i>
-                </span>
-                <small>{t("Lancio di ")}{macroRollResult.macroName}…</small>
-              </div>
-            ) : (
-              <div className="macro-roll-content">
-                <small>{macroRollResult.macroName}</small>
-                <strong>{macroRollResult.total}</strong>
-                <span>{localizeRollBreakdown(macroRollResult.breakdown, getLanguage())}</span>
-              </div>
-            )}
-          </div>
-        )}
 
         <div className="floating-toolbar">
           {TOOLBAR.filter(
@@ -10099,6 +10311,7 @@ export function VersTable({
                           ? `url("${token.imageUrl}")`
                           : undefined,
                       } as React.CSSProperties}
+                      aria-label={token.name}
                       onPointerDown={(event) => startTokenMove(event, token)}
                       onPointerMove={moveToken}
                       onPointerUp={(event) => void endTokenMove(event)}
@@ -10107,6 +10320,10 @@ export function VersTable({
                       tabIndex={fogObscured ? -1 : 0}
                       aria-pressed={selectedTokenIds.includes(token.id)}
                     >
+                      <TokenLabel
+                        token={token}
+                        showStats={hasMasterAccess || token.owner_user_id === user.uid}
+                      />
                       {!token.imageUrl && <span>{token.initials}</span>}
                       {token.hp_current !== null &&
                         (hasMasterAccess ||
@@ -10187,9 +10404,18 @@ export function VersTable({
             <div className="no-scenes">
               <span>◇</span>
               <strong>{t("Nessuna scena disponibile")}</strong>
-              <small>
-                {isMaster ? t("Crea la prima scena dal pannello a sinistra.") : t("Il Master sta preparando il tavolo.")}
-              </small>
+              {hasMasterAccess ? (
+                <button
+                  type="button"
+                  data-board-interactive="true"
+                  onClick={() => void addScene()}
+                >
+                  <TableIcon name="plus" size={16} />
+                  {t("Nuova scena")}
+                </button>
+              ) : (
+                <small>{t("Il Master sta preparando il tavolo.")}</small>
+              )}
             </div>
           )}
         </div>
@@ -10217,32 +10443,6 @@ export function VersTable({
             </button>
           </div>
         )}
-
-        <div className="board-status">
-          <span>
-            <strong>{activeScene?.name ?? t("Nessuna scena")}</strong>
-            <small>
-              {activeScene
-                ? t("{p0} {p1} per casella · selezione multipla trascinando sul vuoto · tasto destro per spostare", { p0: activeScene.distance_per_cell, p1: activeScene.distance_unit })
-                : t("In attesa")}
-            </small>
-          </span>
-          <span className="zoom-set">
-            <button onClick={() => setViewport((current) => ({
-              ...current,
-              zoom: Math.max(0.25, current.zoom - 0.1),
-            }))}>
-              −
-            </button>
-            <strong>{Math.round(zoom * 100)}%</strong>
-            <button onClick={() => setViewport((current) => ({
-              ...current,
-              zoom: Math.min(2, current.zoom + 0.1),
-            }))}>
-              ＋
-            </button>
-          </span>
-        </div>
       </section>
 
       <aside
@@ -10250,6 +10450,10 @@ export function VersTable({
           draggedPanelId ? "panel-drag-active" : ""
         }`}
       >
+        {rails.right && (
+          <RailHeading side="right" single={!!singlePanel} onClose={() => closeRail("right")} />
+        )}
+        {librarySide === "right" && libraryTabs}
         <div
           ref={setRightRailTarget}
           className={`rail-panel-stack right-rail-panel-stack ${
@@ -10273,15 +10477,16 @@ export function VersTable({
         </div>
       </aside>
 
-      <button
-        className="right-collapse"
-        onClick={toggleRightRail}
-        aria-label={
-          rightCollapsed ? t("Apri pannello dettagli") : t("Chiudi pannello dettagli")
-        }
-      >
-        {rightCollapsed ? "‹" : "›"}
-      </button>
+      {!rails.right && (
+        <button
+          type="button"
+          className="right-collapse"
+          onClick={() => showRail("right")}
+          aria-label={t("Apri pannello dettagli")}
+        >
+          ‹
+        </button>
+      )}
 
       <section
         ref={setFloatingLayerTarget}
@@ -10289,6 +10494,7 @@ export function VersTable({
         aria-label={t("Pannelli personali del tavolo")}
       >
         <DockablePanelHost
+          singlePanel={singlePanel}
           id="token"
           title={t("Token")}
           subtitle={selectedToken?.name ?? t("Nessuna selezione")}
@@ -10711,9 +10917,10 @@ export function VersTable({
         </DockablePanelHost>
 
         <DockablePanelHost
+          singlePanel={singlePanel}
           id="initiative"
           title={t("Iniziativa")}
-          subtitle={t("Round {p0} · {p1} token", { p0: initiativeState?.round ?? 1, p1: displayedInitiativeTokenCount })}
+          subtitle={t("Round {p0} · {p1} token", { p0: runningInitiative?.round ?? 1, p1: displayedInitiativeTokenCount })}
           layout={floatingPanelLayouts.initiative}
           placement={panelDockPlacements.initiative}
           floatingLayerTarget={floatingLayerTarget}
@@ -10731,7 +10938,7 @@ export function VersTable({
             <div className="round-heading">
               <span>
                 <small>{t("Round")}</small>
-                <strong>{initiativeState?.round ?? 1}</strong>
+                <strong>{runningInitiative?.round ?? 1}</strong>
               </span>
               {isMaster && !playerView && (
                 <button onClick={() => void resetInitiative()}>{t("Reset")}</button>
@@ -10782,7 +10989,7 @@ export function VersTable({
                       className={`initiative-entry ${
                         hasMasterAccess ? "has-order-controls" : ""
                       } ${
-                        initiativeState?.current_entry_id === entry.id
+                        runningInitiative?.current_entry_id === entry.id
                           ? "active"
                           : ""
                       } ${isGroup ? "group" : ""} ${
@@ -11029,13 +11236,14 @@ export function VersTable({
                 className="next-turn-button"
                 disabled={runnableInitiative.length === 0}
                 onClick={() => void advanceInitiative()}
-              >{t("Prossimo turno ")}<span>→</span>
+              >{runningInitiative ? t("Prossimo turno") : t("Avvia combattimento")} <span>→</span>
               </button>
             )}
           </div>
         </DockablePanelHost>
 
         <DockablePanelHost
+          singlePanel={singlePanel}
           id="rolls"
           title={t("Rolls")}
           layout={floatingPanelLayouts.rolls}
@@ -11090,33 +11298,7 @@ export function VersTable({
                         </span>
                       )}
                       <output>{entry.total}</output>
-                      {entry.roll_kind === "macro" &&
-                      ((entry.details?.dice ?? []).some(
-                        (die) => die.damage_type,
-                      ) ||
-                        (entry.details?.bonuses ?? []).some(
-                          (bonus) => bonus.damage_type,
-                        )) ? (
-                        <code className="dice-roll-log-breakdown-lines">
-                          {entry.details.comparison && (
-                            <span className="dice-roll-comparison">
-                              {localizeRollBreakdown(macroRollComparisonSummary(entry.details.comparison), getLanguage())}
-                            </span>
-                          )}
-                          {damageRollBreakdownLines(entry.details).map(
-                            (line) => (
-                              <span
-                                key={line.key}
-                                className={line.subtotal ? "subtotal" : ""}
-                              >
-                                {line.text}
-                              </span>
-                            ),
-                          )}
-                        </code>
-                      ) : (
-                        <code>{localizeRollBreakdown(entry.breakdown, getLanguage())}</code>
-                      )}
+                      <RollBreakdown entry={entry} />
                     </article>
                   );
                 })}
@@ -11133,6 +11315,7 @@ export function VersTable({
 
         {isMaster && !playerView && (
           <DockablePanelHost
+            singlePanel={singlePanel}
             id="scene"
             title={t("Scena")}
             subtitle={activeScene?.name ?? t("Nessuna scena")}
@@ -11457,7 +11640,7 @@ export function VersTable({
                 onClick={closeMacroEditor}
                 aria-label={t("Chiudi")}
               >
-                ×
+                <CloseMark />
               </button>
             </div>
 
@@ -11471,7 +11654,7 @@ export function VersTable({
                 placeholder={t("Es. Attacco")}
                 onChange={(event) => setMacroName(event.target.value)}
               />
-              <small>{t("Nel rombo vedrai: ")}{macroAbbreviation(macroName) || "…"}</small>
+              <small>{t("Sigla della macro") + " · "}{macroAbbreviation(macroName) || "…"}</small>
             </label>
 
             <label className="macro-description-field">
@@ -11483,7 +11666,7 @@ export function VersTable({
                 placeholder={t("Es. Perforante e fuoco, se buffato")}
                 onChange={(event) => setMacroDescription(event.target.value)}
               />
-              <small>{t("Opzionale · ")}{macroDescription.length}{t("/120. Nei token apparirà sotto il nome; sulla board nel menu al click destro.")}</small>
+              <small>{t("Opzionale · ")}{macroDescription.length}{t("/120. Visibile nel token e nel menu della macro.")}</small>
             </label>
 
             <label className="damage-macro-toggle">
@@ -11515,7 +11698,7 @@ export function VersTable({
                   ),
                 )}
               </select>
-              <small>{t("Raggruppa la macro sotto un divider sulla board e nel token.")}</small>
+              <small>{t("La sezione è la stessa sulla barra e nel token.")}</small>
             </label>
 
             <div className="macro-formula-preview">
@@ -11760,7 +11943,7 @@ export function VersTable({
                 onClick={closeTemporaryBonusEditor}
                 aria-label={t("Chiudi")}
               >
-                ×
+                <CloseMark />
               </button>
             </div>
 
@@ -12027,7 +12210,7 @@ export function VersTable({
                 onClick={closeCharacterEditor}
                 aria-label={t("Chiudi")}
               >
-                ×
+                <CloseMark />
               </button>
             </div>
             <p>

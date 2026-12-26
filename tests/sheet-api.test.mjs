@@ -25,7 +25,7 @@ function installation({
   registered = true,
 } = {}) {
   const app = { id: "app-1", name: "Example sheets", auth_url: `https://auth-${++authCounter}.example.com`, publishable_key: KEY };
-  const calls = { fetch: [], linkOptions: [], recordRoll: [] };
+  const calls = { fetch: [], linkOptions: [], recordRoll: [], writeVitals: [] };
   const dependencies = {
     async appForOrigin(origin) { return registered && origin === ORIGIN ? app : null; },
     async linkOptions(appId, email) {
@@ -35,6 +35,10 @@ function installation({
         campaigns: [{ id: CAMPAIGN, name: "Campaign", role: "player" }],
         characters: [{ id: CHARACTER, name: "Hero", kind: "player", campaign_id: null }],
       };
+    },
+    async writeVitals(appId, email, input) {
+      calls.writeVitals.push({ appId, email, input });
+      if (recordError) throw recordError;
     },
     async recordRoll(roll) {
       calls.recordRoll.push(roll);
@@ -75,6 +79,51 @@ const request = (path, { method = "GET", origin = ORIGIN, token = "sheet-token",
   });
 
 const rollBody = (extra = {}) => ({ campaignId: CAMPAIGN, characterId: CHARACTER, name: "Strike", formula: "1d20+7", ...extra });
+
+const target = { campaignId: CAMPAIGN, characterId: CHARACTER, shareId: "bf834700-1af5-43eb-acf9-9422353052b2" };
+const vitals = { hpCurrent: 0, hpMax: 37, tempHp: 3, armorClass: 22 };
+const postVitals = (setup, body, options = {}) => sheetRequest(request("vitals", {
+  method: "POST", body: { ...target, system: "pf2e", ...body }, ...options,
+}), "vitals", setup.factory);
+
+test("PF2e sharing uses the verified owner and only the four vitals, never roll details", async () => {
+  const setup = installation();
+  for (const operation of ["share", "sync", "revoke"]) {
+    const sharing = operation !== "revoke";
+    const result = await postVitals(setup, {
+      operation, email: "someone-else@example.com",
+      vitals: sharing ? { ...vitals, notes: "private" } : undefined,
+    });
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await result.json(), { shared: sharing });
+    assert.deepEqual(setup.calls.writeVitals.at(-1), {
+      appId: setup.app.id, email: "player@example.com",
+      input: { ...target, operation, vitals: sharing
+        ? { hp_current: 0, hp_max: 37, temp_hp: 3, armor_class: 22 } : null },
+    });
+  }
+  assert.deepEqual(setup.calls.recordRoll, []);
+});
+
+test("invalid PF2e sharing never crosses the API boundary", async () => {
+  const setup = installation();
+  for (const invalid of [
+    { shareId: null }, { characterId: "invalid" }, { campaignId: [] }, { operation: "push" },
+    { system: "dnd5e" }, { operation: "revoke" }, { vitals: null },
+    ...[{ hpMax: 0 }, { hpCurrent: 38 }, { tempHp: -2 }, { armorClass: 12.5 }, { hpCurrent: "5" },
+        { hpMax: 1_000_001 }, { armorClass: null }].map((patch) => ({ vitals: { ...vitals, ...patch } })),
+  ]) {
+    assert.equal((await postVitals(setup, { operation: "share", vitals, ...invalid })).status, 400);
+  }
+  assert.equal((await postVitals(setup, { operation: "revoke" }, { token: "" })).status, 401);
+  assert.equal((await postVitals(installation({ registered: false }), { operation: "share", vitals })).status, 404);
+  assert.equal(setup.calls.writeVitals.length, 0);
+  const stale = installation({ recordError: sheetDatabaseError("sheet_share_inactive") });
+  const response = await postVitals(stale, { operation: "sync", vitals });
+  assert.equal(response.status, 409);
+  assert.deepEqual(await response.json(), { error: "share_inactive" });
+});
 
 test("the sheet API looks absent to unregistered or missing origins", async () => {
   for (const [req, setup] of [

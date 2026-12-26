@@ -1,4 +1,5 @@
-import type { DiceRollLogEntry, RollSystem } from "./types";
+import type { DiceRollLogEntry, RollSystem, SheetVitals } from "./types";
+import { isSheetVitals } from "./sheet-vitals.ts";
 import {
   parseSheetFormula,
   rollSheetParts,
@@ -49,10 +50,19 @@ export interface SheetRollRecord {
   details: DiceRollLogEntry["details"];
 }
 
+interface VitalsRequest {
+  campaignId: string;
+  characterId: string;
+  shareId: string;
+  operation: "share" | "sync" | "revoke";
+  vitals: SheetVitals | null;
+}
+
 export interface SheetApiDependencies {
   appForOrigin(origin: string): Promise<SheetApp | null>;
   linkOptions(appId: string, email: string): Promise<SheetLinkOptions>;
   recordRoll(roll: SheetRollRecord): Promise<DiceRollLogEntry>;
+  writeVitals(appId: string, email: string, request: VitalsRequest): Promise<void>;
   fetch: typeof fetch;
   rollDie(sides: number): number;
 }
@@ -76,6 +86,7 @@ const DATABASE_ERRORS: Record<string, [number, string]> = {
   sheet_account_ambiguous: [409, "ambiguous_account"],
   sheet_not_member: [403, "not_member"],
   sheet_character_not_allowed: [403, "character_not_allowed"],
+  sheet_share_inactive: [409, "share_inactive"],
 };
 
 export function sheetDatabaseError(message: unknown): SheetApiError | null {
@@ -234,6 +245,33 @@ interface RollRequest {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
+function vitalsRequest(body: unknown): VitalsRequest {
+  if (!isObject(body)) throw new SheetApiError(400, "invalid_request");
+  const { campaignId, characterId, shareId, operation, vitals } = body;
+  if (
+    body.system !== "pf2e" ||
+    typeof campaignId !== "string" || !UUID.test(campaignId) ||
+    typeof characterId !== "string" || !UUID.test(characterId) ||
+    typeof shareId !== "string" || !UUID.test(shareId) ||
+    (operation !== "share" && operation !== "sync" && operation !== "revoke")
+  ) throw new SheetApiError(400, "invalid_request");
+
+  const target = { campaignId, characterId, shareId };
+  if (operation === "revoke") {
+    if (vitals !== undefined) throw new SheetApiError(400, "invalid_request");
+    return { ...target, operation, vitals: null };
+  }
+  if (!isObject(vitals)) throw new SheetApiError(400, "invalid_vitals");
+  const snapshot = {
+    hp_current: vitals.hpCurrent,
+    hp_max: vitals.hpMax,
+    temp_hp: vitals.tempHp,
+    armor_class: vitals.armorClass,
+  };
+  if (!isSheetVitals(snapshot)) throw new SheetApiError(400, "invalid_vitals");
+  return { ...target, operation, vitals: snapshot };
+}
+
 /** One formula and its damage type; a part of several may be a flat number. */
 function rollPart(
   value: unknown,
@@ -354,13 +392,14 @@ export async function sheetPreflight(
 
 /**
  * GET link: the signed-in user's Vers account, campaigns and characters.
+ * POST vitals: opt in, update a current link or revoke it without rolling.
  * POST roll: rolls { campaignId, characterId, name, system?, formula,
  * damageType? } or, for damage of several types, { ..., parts: [{ formula,
  * damageType? }] } on the server and records it in the campaign's roll log.
  */
 export async function sheetRequest(
   request: Request,
-  action: "link" | "roll",
+  action: "link" | "roll" | "vitals",
   createDependencies: () => SheetApiDependencies,
 ): Promise<Response> {
   const resolved = await resolveApp(request, createDependencies);
@@ -375,6 +414,11 @@ export async function sheetRequest(
     if (action === "link") {
       const options = await dependencies.linkOptions(app.id, email);
       return json(origin, 200, presentLinkOptions(app, options));
+    }
+    if (action === "vitals") {
+      const input = vitalsRequest(await readJson(request));
+      await dependencies.writeVitals(app.id, email, input);
+      return json(origin, 200, { shared: input.operation !== "revoke" });
     }
     const input = rollRequest(await readJson(request));
     const rolled = rollSheetParts(

@@ -5,6 +5,11 @@ Run `npm run security:audit` after `npm ci`. CI uses the same command. It runs
 report or registry error. There are no exceptions: every advisory is blocking.
 `npm audit --audit-level=low` remains useful for the unfiltered upstream report.
 
+## Updates on 26 December 2026
+
+- Refresh transitive `semver` within the existing dependency ranges to 6.3.2
+  and 7.8.6 for [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6).
+
 ## Updates on 6 December 2026
 
 - Update `next` and `eslint-config-next` to 16.4.6, which include the fixes for

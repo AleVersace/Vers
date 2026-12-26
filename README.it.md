@@ -44,19 +44,32 @@ complicate operazioni che al tavolo dovrebbero essere semplici.
   pulsanti macro riutilizzabili. Aggiungi bonus temporanei, usa ADV/DIS e
   condividi i risultati nel log. ADV/DIS confrontano i totali di due tiri dei
   dadi base e applicano i bonus una sola volta. Per i tiri spot c’è un dado
-  configurabile al volo.
+  configurabile al volo. Scrivi la quantità da 1 a 50 o usa **−** e **+**.
+  Il riquadro della cronaca si adatta all’ultimo tiro e mostra dadi, bonus
+  e subtotali per tipo di danno. Fai clic per consultare i tiri precedenti.
+  Passa il mouse sulla sigla di tre lettere o raggiungila con Tab per leggere
+  nome e formula. Fai clic per tirare, usa il tasto destro per gestire la
+  macro e **+** per aggiungere una macro o una sezione.
 - **La mappa al centro:** zoom verso il cursore, misure, token, oggetti, disegni,
-  ping e nebbia gestiti direttamente sul tavolo.
+  ping e nebbia gestiti direttamente sul tavolo. La barra in alto sfuma dopo
+  tre secondi lontano dal bordo. Avvicina il mouse al bordo superiore per
+  rivederla. Su touch i comandi restano visibili.
+  Premi **H** per nascondere l’interfaccia e di nuovo **H** per ripristinarla
+  senza cambiare l’inquadratura.
 - **Controlli a portata di mano:** il dettaglio del token resta selezionato mentre
   usi gli strumenti; pannelli e dock delle macro si possono organizzare e
   trascinare secondo le proprie preferenze.
 - **Gioco condiviso, viste separate:** scene live per i giocatori, vista master,
   personaggi e NPC riutilizzabili e strumenti per l’iniziativa.
+  Da **Master → Iniziativa** scegli **Avvia combattimento** per mostrare
+  l’ordine dei turni in alto. **Reset** nasconde la barra.
 - **Un’installazione tua:** accesso su invito, interfaccia italiana, inglese, francese e tedesca,
   setup documentato con Firebase, Supabase e Vercel.
 - **Schede collegate, se vuoi:** un’app di schede personaggio gestita dal tuo
   gruppo può tirare direttamente nel log della campagna, per chi usa la stessa
-  email in entrambe. È spenta finché non registri l’app: vedi
+  email in entrambe. Con il consenso del giocatore, PF2 può anche fornire
+  i PF e la CA mancanti nel riquadro del token. I valori sul token hanno
+  la precedenza. Per attivare il collegamento consulta
   [schede collegate](docs/SHEET-APPS.md) (in inglese).
 
 Vers è uno strumento flessibile, non un motore completo per ogni regolamento.
