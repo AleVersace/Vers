@@ -45,20 +45,23 @@ complicate operazioni che al tavolo dovrebbero essere semplici.
   condividi i risultati nel log. ADV/DIS confrontano i totali di due tiri dei
   dadi base e applicano i bonus una sola volta. Per i tiri spot c’è un dado
   configurabile al volo. Scrivi la quantità da 1 a 50 o usa **−** e **+**.
-  Il riquadro della cronaca si adatta all’ultimo tiro e mostra dadi, bonus
-  e subtotali per tipo di danno. Fai clic per consultare i tiri precedenti.
+  Apri **Tiri** dal menu **Master** o **Giocatore** per consultare lo storico
+  del gruppo con dadi, bonus e subtotali per tipo di danno.
   Passa il mouse sulla sigla di tre lettere o raggiungila con Tab per leggere
   nome e formula. Fai clic per tirare, usa il tasto destro per gestire la
   macro e **+** per aggiungere una macro o una sezione.
-- **La mappa al centro:** zoom verso il cursore, misure, token, oggetti, disegni,
-  ping e nebbia gestiti direttamente sul tavolo. La barra in alto sfuma dopo
+- **La mappa al centro:** regola lo zoom dal 25% all’800% con la rotellina
+  sul punto che ti interessa o con **−** e **+** al centro della vista.
+  Seleziona un token per leggerne il nome nella scheda. Gestisci misure,
+  oggetti, disegni, ping e nebbia sul tavolo. La barra in alto sfuma dopo
   tre secondi lontano dal bordo. Avvicina il mouse al bordo superiore per
   rivederla. Su touch i comandi restano visibili.
   Premi **H** per nascondere l’interfaccia e di nuovo **H** per ripristinarla
   senza cambiare l’inquadratura.
 - **Controlli a portata di mano:** il dettaglio del token resta selezionato mentre
-  usi gli strumenti; pannelli e dock delle macro si possono organizzare e
-  trascinare secondo le proprie preferenze.
+  usi gli strumenti. Trascina un pannello dal titolo o dalla maniglia per
+  spostarlo sulla mappa o agganciarlo a una barra laterale aperta.
+  **Esc** annulla lo spostamento. Puoi riordinare anche le barre delle macro.
 - **Gioco condiviso, viste separate:** scene live per i giocatori, vista master,
   personaggi e NPC riutilizzabili e strumenti per l’iniziativa.
   Da **Master → Iniziativa** scegli **Avvia combattimento** per mostrare

@@ -21,16 +21,24 @@ import {
   type DragEvent,
   type PointerEvent,
   type ReactNode,
+  type RefCallback,
 } from "react";
 import { createPortal } from "react-dom";
 import { TableHeader, TurnOrder } from "./table/TableHeader";
 import { TableIcon, CloseMark } from "./table/Ornaments";
-import { CharacterCard, RollCard, RollBreakdown, TokenLabel } from "./table/TableCards";
+import { CharacterCard, RollLogEntry, TokenHealthRing } from "./table/TableCards";
 import { LibraryTabs, RailHeading } from "./table/TablePanels";
 import { MacroTray } from "./table/MacroTray";
 import { QuickDieCount } from "./table/QuickDieCount";
 import { useTableHud } from "./table/useTableHud";
 import { useSheetVitals } from "./table/useSheetVitals";
+import { MAX_BOARD_ZOOM, MIN_BOARD_ZOOM, zoomBoardAt } from "@/lib/vers/board-zoom";
+import {
+  dockPanel,
+  trackPanelDrag,
+  type PanelDockPlacements,
+  type PanelDrop,
+} from "@/lib/vers/panel-drag";
 import {
   isLibraryPanel,
   macroAbbreviation,
@@ -276,14 +284,8 @@ interface FloatingPanelLayout {
 
 type FloatingPanelLayouts = Record<FloatingPanelId, FloatingPanelLayout>;
 
-type PanelDockMode = "right" | "left" | "floating";
-
-interface PanelDockPlacement {
-  mode: PanelDockMode;
-  order: number;
-}
-
-type PanelDockPlacements = Record<FloatingPanelId, PanelDockPlacement>;
+type PanelDockPlacement = PanelDockPlacements[FloatingPanelId];
+type PanelDockMode = PanelDockPlacement["mode"];
 
 interface FloatingPanelProps {
   id: FloatingPanelId;
@@ -292,18 +294,10 @@ interface FloatingPanelProps {
   layout: FloatingPanelLayout;
   children: ReactNode;
   headerActions?: ReactNode;
-  isDragSource?: boolean;
   onChange: (id: FloatingPanelId, layout: FloatingPanelLayout) => void;
   onCommit: () => void;
   onFocus: (id: FloatingPanelId) => void;
-  onDockDragStart: (
-    event: DragEvent<HTMLElement>,
-    id: FloatingPanelId,
-  ) => void;
-  onDockDragEnd: (
-    event: DragEvent<HTMLElement>,
-    id: FloatingPanelId,
-  ) => void;
+  onPanelDrop: (id: FloatingPanelId, drop: PanelDrop) => void;
 }
 
 type TokenDatabasePatch = Partial<Omit<Token, "imageUrl">>;
@@ -514,7 +508,6 @@ interface DamageTypePopoverPosition {
 const DAMAGE_TYPE_POPOVER_GAP_PX = 6;
 const DAMAGE_TYPE_POPOVER_PADDING_PX = 10;
 const DAMAGE_TYPE_POPOVER_MAX_HEIGHT_PX = 218;
-const PANEL_DRAG_MIME = "application/x-vers-panel";
 const MACRO_DRAG_MIME = "application/x-vers-character-macro";
 const FLOATING_PANEL_HEADER_HEIGHT_PX = 36;
 const FLOATING_PANEL_MIN_WIDTH_PX = 280;
@@ -816,187 +809,174 @@ const readLeftRailCollapsed = (value: unknown) =>
     ? value.leftRailCollapsed
     : true;
 
-const PANEL_TITLES: Record<FloatingPanelId, string> = {
-  token: "Token",
-  initiative: "Iniziativa",
-  rolls: "Rolls",
-  scene: "Scena",
-  "scenes-list": "Scene",
-  "characters-list": "PG",
-  "campaign-assets": "NPC",
-  "asset-library": "Asset",
+type PanelHeaderProps = Omit<FloatingPanelProps, "children" | "onFocus"> & {
+  docked: boolean;
 };
 
-const panelIdFromDrag = (event: DragEvent<HTMLElement>) => {
-  const panelId = event.dataTransfer.getData(PANEL_DRAG_MIME);
-  return Object.prototype.hasOwnProperty.call(PANEL_TITLES, panelId)
-    ? (panelId as FloatingPanelId)
-    : null;
-};
-
-function FloatingPanel({
+function PanelHeader({
   id,
   title,
   subtitle,
   layout,
-  children,
   headerActions,
-  isDragSource,
+  docked,
   onChange,
   onCommit,
-  onFocus,
-  onDockDragStart,
-  onDockDragEnd,
-}: FloatingPanelProps) {
-  const interactionRef = useRef<{
-    mode: "move" | "resize";
+  onPanelDrop,
+}: PanelHeaderProps) {
+  const cancelDrag = useRef<(() => void) | null>(null);
+  const dragged = useRef(false);
+  useEffect(() => () => cancelDrag.current?.(), []);
+
+  const begin = (event: PointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || !event.isPrimary || (event.target as Element).closest("button")) return;
+    event.preventDefault();
+    cancelDrag.current?.();
+    dragged.current = false;
+    cancelDrag.current = trackPanelDrag(
+      event.currentTarget,
+      event.nativeEvent,
+      (point) => {
+        const { x, y } = normalizeFloatingPanelLayout({
+          ...layout,
+          ...point,
+          collapsed: !docked && layout.collapsed,
+        });
+        return { x, y };
+      },
+      () => {
+        dragged.current = true;
+      },
+      (drop) => onPanelDrop(id, drop),
+    );
+  };
+  const toggle = () => {
+    const next = { ...layout, collapsed: !layout.collapsed };
+    onChange(id, docked ? next : normalizeFloatingPanelLayout(next));
+    onCommit();
+  };
+  const toggleLabel =
+    layout.collapsed ? t("Espandi {p0}", { p0: title }) : t("Comprimi {p0}", { p0: title });
+  const button = (
+    <button
+      type="button"
+      className={docked ? `section-collapse ${layout.collapsed ? "" : "is-expanded"}` : undefined}
+      onClick={toggle}
+      title={toggleLabel}
+      aria-label={toggleLabel}
+      aria-expanded={!layout.collapsed}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m7 10 5 5 5-5" />
+      </svg>
+    </button>
+  );
+
+  return (
+    <header
+      className={docked ? "rail-heading docked-rail-panel-header" : "floating-panel-header"}
+      onPointerDown={begin}
+      onClick={(event) => {
+        if ((event.target as Element).closest("button") || dragged.current) return;
+        toggle();
+      }}
+    >
+      <span className="floating-panel-grip" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="floating-panel-title" title={t("Trascina per spostare {p0}", { p0: title })}>
+        <strong>{title}</strong>
+        {subtitle && <small>{subtitle}</small>}
+      </span>
+      {docked ? (
+        <span className="docked-panel-controls">{headerActions}{button}</span>
+      ) : (
+        <>
+          <span className="docked-panel-header-actions">{headerActions}</span>
+          {button}
+        </>
+      )}
+    </header>
+  );
+}
+
+function FloatingPanel({
+  bodyRef,
+  ...props
+}: FloatingPanelProps & { bodyRef: RefCallback<HTMLDivElement> }) {
+  const { id, title, layout, children, onChange, onCommit, onFocus } = props;
+  const resizeRef = useRef<{
     pointerId: number;
     clientX: number;
     clientY: number;
     layout: FloatingPanelLayout;
-    moved: boolean;
   } | null>(null);
-  const suppressHeaderClickRef = useRef(false);
-  const visibleWidth = layout.collapsed ? Math.min(layout.width, 210) : layout.width;
 
-  const startInteraction = (
-    event: PointerEvent<HTMLElement>,
-    mode: "move" | "resize",
-  ) => {
+  const startResize = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
-    if (
-      mode === "move" &&
-      (event.target as HTMLElement).closest(
-        "button, [data-panel-drag-source='true']",
-      )
-    ) {
-      return;
-    }
     event.preventDefault();
-    event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    interactionRef.current = {
-      mode,
+    resizeRef.current = {
       pointerId: event.pointerId,
       clientX: event.clientX,
       clientY: event.clientY,
       layout,
-      moved: false,
     };
-    onFocus(id);
   };
 
-  const moveInteraction = (event: PointerEvent<HTMLElement>) => {
-    const interaction = interactionRef.current;
-    if (!interaction || interaction.pointerId !== event.pointerId) return;
-    const deltaX = event.clientX - interaction.clientX;
-    const deltaY = event.clientY - interaction.clientY;
-    if (!interaction.moved && Math.hypot(deltaX, deltaY) > 3) {
-      interaction.moved = true;
-    }
-    const next =
-      interaction.mode === "move"
-        ? {
-            ...interaction.layout,
-            x: interaction.layout.x + deltaX,
-            y: interaction.layout.y + deltaY,
-          }
-        : {
-            ...interaction.layout,
-            width: interaction.layout.width + deltaX,
-            height: interaction.layout.height + deltaY,
-          };
-    onChange(id, normalizeFloatingPanelLayout(next));
-  };
-
-  const endInteraction = (event: PointerEvent<HTMLElement>) => {
-    const interaction = interactionRef.current;
-    if (interaction?.pointerId !== event.pointerId) return;
-    suppressHeaderClickRef.current =
-      interaction.mode === "move" && interaction.moved;
-    interactionRef.current = null;
-    onCommit();
-  };
-
-  const toggleCollapsed = () => {
+  const resize = (event: PointerEvent<HTMLButtonElement>) => {
+    const start = resizeRef.current;
+    if (!start || start.pointerId !== event.pointerId) return;
     onChange(
       id,
-      normalizeFloatingPanelLayout({ ...layout, collapsed: !layout.collapsed }),
+      normalizeFloatingPanelLayout({
+        ...layout,
+        width: start.layout.width + event.clientX - start.clientX,
+        height: start.layout.height + event.clientY - start.clientY,
+      }),
     );
-    onFocus(id);
+  };
+
+  const endResize = (event: PointerEvent<HTMLButtonElement>) => {
+    if (resizeRef.current?.pointerId !== event.pointerId) return;
+    resizeRef.current = null;
     onCommit();
   };
 
   return (
     <section
       data-v-panel={id}
-      className={`floating-panel ${layout.collapsed ? "collapsed" : ""} ${
-        isDragSource ? "is-drag-source" : ""
-      }`}
+      className={`floating-panel ${layout.collapsed ? "collapsed" : ""}`}
       style={{
         left: layout.x,
         top: layout.y,
-        width: visibleWidth,
+        width: layout.collapsed ? Math.min(layout.width, 210) : layout.width,
         height: layout.collapsed ? FLOATING_PANEL_HEADER_HEIGHT_PX : layout.height,
         zIndex: layout.z,
       }}
       aria-label={t("Pannello {p0}", { p0: title })}
       onPointerDown={() => onFocus(id)}
-      onPointerMove={moveInteraction}
-      onPointerUp={endInteraction}
-      onPointerCancel={endInteraction}
     >
-      <header
-        className="floating-panel-header"
-        onPointerDown={(event) => startInteraction(event, "move")}
-        onClick={(event) => {
-          if ((event.target as HTMLElement).closest("button")) return;
-          if (suppressHeaderClickRef.current) {
-            suppressHeaderClickRef.current = false;
-            return;
-          }
-          toggleCollapsed();
-        }}
-      >
-        <span className="floating-panel-grip" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span
-          className="floating-panel-title"
-          draggable
-          data-panel-drag-source="true"
-          title={t("Trascina per agganciare {p0}", { p0: title })}
-          onDragStart={(event) => onDockDragStart(event, id)}
-          onDragEnd={(event) => onDockDragEnd(event, id)}
-        >
-          <strong>{title}</strong>
-          {subtitle && <small>{subtitle}</small>}
-        </span>
-        <span className="docked-panel-header-actions">{headerActions}</span>
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          title={layout.collapsed ? t("Espandi {p0}", { p0: title }) : t("Comprimi {p0}", { p0: title })}
-          aria-label={layout.collapsed ? t("Espandi {p0}", { p0: title }) : t("Comprimi {p0}", { p0: title })}
-          aria-expanded={!layout.collapsed}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m7 10 5 5 5-5" />
-          </svg>
-        </button>
-      </header>
-      {!layout.collapsed && <div className="floating-panel-body">{children}</div>}
+      <PanelHeader {...props} docked={false} />
+      {!layout.collapsed && (
+        <div ref={bodyRef} className="floating-panel-body">
+          {children}
+        </div>
+      )}
       {!layout.collapsed && (
         <button
           type="button"
           className="floating-panel-resize"
           aria-label={t("Ridimensiona {p0}", { p0: title })}
-          onPointerDown={(event) => startInteraction(event, "resize")}
+          onPointerDown={startResize}
+          onPointerMove={resize}
+          onPointerUp={endResize}
+          onPointerCancel={endResize}
         >
           <span />
         </button>
@@ -1008,33 +988,35 @@ function FloatingPanel({
 interface DockablePanelHostProps extends FloatingPanelProps {
   placement: PanelDockPlacement;
   singlePanel: FloatingPanelId | null;
-  draggedPanelId: FloatingPanelId | null;
   floatingLayerTarget: HTMLElement | null;
   leftRailTarget: HTMLElement | null;
   rightRailTarget: HTMLElement | null;
-  onDockedPanelDrop: (
-    event: DragEvent<HTMLElement>,
-    targetId: FloatingPanelId,
-    position: "before" | "after",
-  ) => void;
 }
 
 function DockablePanelHost({
   placement,
   singlePanel,
-  draggedPanelId,
   floatingLayerTarget,
   leftRailTarget,
   rightRailTarget,
-  onDockedPanelDrop,
   ...floatingProps
 }: DockablePanelHostProps) {
+  // React remounts a portal when it changes rails. Keep the same place in
+  // long lists (especially the roll log) across that move.
+  const scrollTop = useRef(0);
+  const rememberScroll = useCallback((body: HTMLDivElement | null) => {
+    const content = body?.firstElementChild;
+    if (!content) return;
+    content.scrollTop = scrollTop.current;
+    return () => {
+      scrollTop.current = content.scrollTop;
+    };
+  }, []);
   const dockResizeRef = useRef<{
     pointerId: number;
     clientY: number;
     height: number;
   } | null>(null);
-  const [dropHint, setDropHint] = useState<"before" | "after" | null>(null);
 
   const startDockResize = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
@@ -1073,20 +1055,14 @@ function DockablePanelHost({
 
   if (placement.mode === "floating") {
     return floatingLayerTarget
-      ? createPortal(
-          <FloatingPanel
-            {...floatingProps}
-            isDragSource={draggedPanelId === floatingProps.id}
-          />,
-          floatingLayerTarget,
-        )
+      ? createPortal(<FloatingPanel {...floatingProps} bodyRef={rememberScroll} />, floatingLayerTarget)
       : null;
   }
 
   const target =
     placement.mode === "left" ? leftRailTarget : rightRailTarget;
   if (!target) return null;
-  const { id, title, subtitle, layout, headerActions } = floatingProps;
+  const { id, title, layout } = floatingProps;
 
   return createPortal(
     <section
@@ -1094,103 +1070,14 @@ function DockablePanelHost({
       hidden={!!singlePanel && singlePanel !== id}
       className={`docked-rail-panel docked-${placement.mode}-panel ${
         layout.collapsed ? "collapsed" : ""
-      } ${draggedPanelId === id ? "is-drag-source" : ""} ${
-        draggedPanelId && draggedPanelId !== id && dropHint
-          ? `drop-${dropHint}`
-          : ""
       }`}
       style={{ order: placement.order }}
       aria-label={t("Pannello {p0} agganciato a {p1}", { p0: title, p1: placement.mode === "left" ? t("sinistra") : t("destra") })}
-      onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes(PANEL_DRAG_MIME)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        event.dataTransfer.dropEffect = "move";
-        const rect = event.currentTarget.getBoundingClientRect();
-        const position =
-          event.clientY < rect.top + rect.height / 2 ? "before" : "after";
-        setDropHint((current) =>
-          current === position ? current : position,
-        );
-      }}
-      onDragLeave={(event) => {
-        if (
-          event.relatedTarget instanceof Node &&
-          event.currentTarget.contains(event.relatedTarget)
-        ) {
-          return;
-        }
-        setDropHint(null);
-      }}
-      onDrop={(event) => {
-        if (!event.dataTransfer.types.includes(PANEL_DRAG_MIME)) return;
-        setDropHint(null);
-        const rect = event.currentTarget.getBoundingClientRect();
-        onDockedPanelDrop(
-          event,
-          id,
-          event.clientY < rect.top + rect.height / 2 ? "before" : "after",
-        );
-      }}
     >
-      <header
-        className="rail-heading docked-rail-panel-header"
-        onClick={(event) => {
-          if ((event.target as HTMLElement).closest("button")) return;
-          floatingProps.onChange(id, {
-            ...layout,
-            collapsed: !layout.collapsed,
-          });
-          floatingProps.onCommit();
-        }}
-      >
-        <span className="floating-panel-grip" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span
-          className="floating-panel-title"
-          draggable
-          data-panel-drag-source="true"
-          title={t("Trascina per spostare {p0}", { p0: title })}
-          onDragStart={(event) => floatingProps.onDockDragStart(event, id)}
-          onDragEnd={(event) => floatingProps.onDockDragEnd(event, id)}
-        >
-          <strong>{title}</strong>
-          {subtitle && <small>{subtitle}</small>}
-        </span>
-        <span className="docked-panel-controls">
-          {headerActions}
-          <button
-            type="button"
-            className={`section-collapse ${
-              layout.collapsed ? "" : "is-expanded"
-            }`}
-            onClick={() => {
-              floatingProps.onChange(id, {
-                ...layout,
-                collapsed: !layout.collapsed,
-              });
-              floatingProps.onCommit();
-            }}
-            title={layout.collapsed ? t("Espandi {p0}", { p0: title }) : t("Comprimi {p0}", { p0: title })}
-            aria-label={
-              layout.collapsed ? t("Espandi {p0}", { p0: title }) : t("Comprimi {p0}", { p0: title })
-            }
-            aria-expanded={!layout.collapsed}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m7 10 5 5 5-5" />
-            </svg>
-          </button>
-        </span>
-      </header>
+      <PanelHeader {...floatingProps} docked />
       {!layout.collapsed && (
         <div
+          ref={rememberScroll}
           className="docked-rail-panel-body"
           style={{ height: layout.dockedHeight }}
         >
@@ -1848,8 +1735,6 @@ export function VersTable({
   const [panelDockPlacements, setPanelDockPlacements] =
     useState<PanelDockPlacements>(() => defaultPanelDockPlacements());
   const [rightCollapsed, setRightCollapsed] = useState(true);
-  const [draggedPanelId, setDraggedPanelId] =
-    useState<FloatingPanelId | null>(null);
   const [floatingLayerTarget, setFloatingLayerTarget] =
     useState<HTMLElement | null>(null);
   const [leftRailTarget, setLeftRailTarget] = useState<HTMLDivElement | null>(
@@ -2021,27 +1906,18 @@ export function VersTable({
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault();
       const rect = viewport.getBoundingClientRect();
-      const cursorX = event.clientX - rect.left - viewport.clientLeft;
-      const cursorY = event.clientY - rect.top - viewport.clientTop;
-      const deltaY = event.deltaY;
-
-      setViewport((current) => {
-        const nextZoom = Math.max(
-          0.25,
-          Math.min(2, current.zoom - deltaY * 0.0008),
-        );
-        if (nextZoom === current.zoom) return current;
-
-        // Keep the same map point under the cursor as the scale changes.
-        const ratio = nextZoom / current.zoom;
-        return {
-          zoom: nextZoom,
-          pan: {
-            x: cursorX - (cursorX - current.pan.x) * ratio,
-            y: cursorY - (cursorY - current.pan.y) * ratio,
-          },
-        };
-      });
+      const cursor = {
+        x: event.clientX - rect.left - viewport.clientLeft,
+        y: event.clientY - rect.top - viewport.clientTop,
+      };
+      const unit =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? 32
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? viewport.clientHeight
+            : 1;
+      const delta = -event.deltaY * unit * 0.0008;
+      setViewport((current) => zoomBoardAt(current, cursor, delta));
     };
 
     viewport.addEventListener("wheel", handleWheel, { passive: false });
@@ -2067,7 +1943,6 @@ export function VersTable({
   const panelDockPlacementsRef = useRef(panelDockPlacements);
   const leftCollapsedRef = useRef(leftCollapsed);
   const rightCollapsedRef = useRef(rightCollapsed);
-  const panelDragHandledRef = useRef(false);
   const floatingLayoutSaveTimerRef = useRef<number | null>(null);
   const floatingLayoutSaveInFlightRef = useRef(false);
   const floatingLayoutSavePendingRef = useRef(false);
@@ -2272,6 +2147,20 @@ export function VersTable({
       : activeBoardWidth *
         (activeScene.grid_rows / activeScene.grid_columns)
     : 0;
+  const zoomFromCenter = (delta: number) => {
+    const viewport = boardRef.current?.parentElement;
+    if (!viewport) return;
+    const { clientWidth, clientHeight } = viewport;
+    // On small or panned maps the viewport center can be outside the board.
+    setViewport((current) => {
+      const { pan, zoom } = current;
+      const anchor = {
+        x: clampValue(clientWidth / 2, pan.x, pan.x + activeBoardWidth * zoom),
+        y: clampValue(clientHeight / 2, pan.y, pan.y + activeBoardHeight * zoom),
+      };
+      return zoomBoardAt(current, anchor, delta);
+    });
+  };
   const activeGridColumns = activeScene
     ? Math.max(1, Math.ceil(activeBoardWidth / activeScene.grid_cell_px))
     : 0;
@@ -2702,132 +2591,40 @@ export function VersTable({
     saveFloatingPanelLayouts();
   }, [saveFloatingPanelLayouts]);
 
-  const beginPanelDockDrag = useCallback(
-    (event: DragEvent<HTMLElement>, panelId: FloatingPanelId) => {
-      panelDragHandledRef.current = false;
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData(PANEL_DRAG_MIME, panelId);
-      event.dataTransfer.setData("text/plain", t(PANEL_TITLES[panelId]));
-      const ghost = document.createElement("div");
-      ghost.className = "panel-drag-ghost";
-      ghost.textContent = t(PANEL_TITLES[panelId]);
-      document.body.appendChild(ghost);
-      event.dataTransfer.setDragImage(ghost, 20, 19);
-      window.setTimeout(() => ghost.remove(), 0);
-      setDraggedPanelId(panelId);
-    },
-    [],
-  );
-
-  const floatPanelAt = useCallback(
-    (panelId: FloatingPanelId, clientX: number, clientY: number) => {
-      const currentLayout = floatingPanelLayoutsRef.current[panelId];
-      const nextLayout = normalizeFloatingPanelLayout({
-        ...currentLayout,
-        x: clientX - Math.min(currentLayout.width, 210) / 2,
-        y: clientY - 20,
-        collapsed: false,
-      });
-      updateFloatingPanelLayout(panelId, nextLayout);
-      updatePanelDockPlacements((current) => ({
-        ...current,
-        [panelId]: { ...current[panelId], mode: "floating" },
-      }));
-      focusFloatingPanel(panelId);
+  const dropPanel = useCallback(
+    (panelId: FloatingPanelId, drop: PanelDrop) => {
+      if (drop.mode === "floating") {
+        const current = floatingPanelLayoutsRef.current[panelId];
+        const detached = panelDockPlacementsRef.current[panelId].mode !== "floating";
+        updateFloatingPanelLayout(panelId, {
+          ...current,
+          x: drop.x,
+          y: drop.y,
+          collapsed: !detached && current.collapsed,
+        });
+        if (detached) {
+          updatePanelDockPlacements((placements) => ({
+            ...placements,
+            [panelId]: { ...placements[panelId], mode: "floating" },
+          }));
+        }
+        focusFloatingPanel(panelId);
+      } else {
+        // A temporary panel shortcut should never hide the panel just docked.
+        if (panelShortcut && panelDockPlacementsRef.current[panelShortcut].mode === drop.mode) {
+          setPanelShortcut(panelId);
+        }
+        updatePanelDockPlacements((current) => dockPanel(current, panelId, drop));
+      }
       saveFloatingPanelLayouts();
     },
     [
       focusFloatingPanel,
+      panelShortcut,
       saveFloatingPanelLayouts,
       updateFloatingPanelLayout,
       updatePanelDockPlacements,
     ],
-  );
-
-  const finishPanelDockDrag = useCallback(
-    (event: DragEvent<HTMLElement>, panelId: FloatingPanelId) => {
-      if (
-        !panelDragHandledRef.current &&
-        event.dataTransfer.dropEffect !== "none" &&
-        event.clientX > 0 &&
-        event.clientY > 0
-      ) {
-        floatPanelAt(panelId, event.clientX, event.clientY);
-      }
-      panelDragHandledRef.current = false;
-      setDraggedPanelId(null);
-    },
-    [floatPanelAt],
-  );
-
-  const dropPanelAsFloating = useCallback(
-    (event: DragEvent<HTMLElement>) => {
-      const panelId = panelIdFromDrag(event);
-      if (!panelId) return;
-      event.preventDefault();
-      panelDragHandledRef.current = true;
-      floatPanelAt(panelId, event.clientX, event.clientY);
-      setDraggedPanelId(null);
-    },
-    [floatPanelAt],
-  );
-
-  const dropPanelInRail = useCallback(
-    (
-      event: DragEvent<HTMLElement>,
-      rail: "left" | "right",
-      targetId?: FloatingPanelId,
-      position: "before" | "after" = "after",
-    ) => {
-      const panelId = panelIdFromDrag(event);
-      if (!panelId) return;
-      event.preventDefault();
-      event.stopPropagation();
-      panelDragHandledRef.current = true;
-      if (targetId === panelId) {
-        setDraggedPanelId(null);
-        return;
-      }
-      updatePanelDockPlacements((current) => {
-        const railPanels = (Object.keys(current) as FloatingPanelId[])
-          .filter(
-            (item) => item !== panelId && current[item].mode === rail,
-          )
-          .sort((left, right) => current[left].order - current[right].order);
-        const targetIndex = targetId ? railPanels.indexOf(targetId) : -1;
-        const insertAt =
-          targetIndex < 0
-            ? railPanels.length
-            : targetIndex + (position === "after" ? 1 : 0);
-        railPanels.splice(insertAt, 0, panelId);
-        const next = { ...current };
-        for (const [order, item] of railPanels.entries()) {
-          next[item] = { ...next[item], mode: rail, order };
-        }
-        return next;
-      });
-      setDraggedPanelId(null);
-      saveFloatingPanelLayouts();
-    },
-    [saveFloatingPanelLayouts, updatePanelDockPlacements],
-  );
-
-  const dropRelativeToDockedPanel = useCallback(
-    (
-      event: DragEvent<HTMLElement>,
-      targetId: FloatingPanelId,
-      position: "before" | "after",
-    ) => {
-      const targetMode = panelDockPlacementsRef.current[targetId].mode;
-      if (targetMode !== "left" && targetMode !== "right") return;
-      dropPanelInRail(
-        event,
-        targetMode,
-        targetId,
-        position,
-      );
-    },
-    [dropPanelInRail],
   );
 
   const appendDiceRollLog = useCallback((entry: DiceRollLogEntry) => {
@@ -8696,16 +8493,20 @@ export function VersTable({
     panelShortcut && availablePanelIds.includes(panelShortcut) ? panelShortcut : null;
   const focusedSide = focusedPanel ? panelDockPlacements[focusedPanel].mode : null;
   const rails = visibleRails(leftCollapsed, rightCollapsed, focusedSide, compact);
-  const singlePanel = focusedSide !== "floating" && !draggedPanelId ? focusedPanel : null;
+  const singlePanel = focusedSide !== "floating" ? focusedPanel : null;
+  const panelProps = {
+    singlePanel,
+    floatingLayerTarget,
+    leftRailTarget,
+    rightRailTarget,
+    onChange: updateFloatingPanelLayout,
+    onCommit: saveFloatingPanelLayouts,
+    onFocus: focusFloatingPanel,
+    onPanelDrop: dropPanel,
+  };
   const libraryOpen = isLibraryPanel(focusedPanel);
-  const librarySide = libraryOpen && !draggedPanelId ? focusedSide : null;
+  const librarySide = libraryOpen ? focusedSide : null;
   const manyDocks = openMacroCharacters.length > 1;
-  const lastRoll = diceRollLog[0];
-  const rollPortrait =
-    lastRoll?.roll_kind === "macro" && lastRoll.character_id
-      ? revealedTokens.find((token) => token.character_id === lastRoll.character_id)
-          ?.imageUrl
-      : null;
 
   const openPanel = (id: FloatingPanelId, toggle = true) => {
     if (!availablePanelIds.includes(id)) return;
@@ -8749,7 +8550,7 @@ export function VersTable({
   };
 
   useEffect(() => {
-    if (!focusedPanel || dialogOpen || hudHidden || draggedPanelId) return;
+    if (!focusedPanel || dialogOpen || hudHidden) return;
     const close = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (
@@ -8781,7 +8582,6 @@ export function VersTable({
     focusedPanel,
     dialogOpen,
     hudHidden,
-    draggedPanelId,
     accountMenuOpen,
     macroMenu,
     categoryMenu,
@@ -8843,12 +8643,6 @@ export function VersTable({
       } ${!rails.left ? "left-is-collapsed" : ""} ${
         !rails.right ? "right-is-collapsed" : ""
       }`}
-      onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes(PANEL_DRAG_MIME)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-      }}
-      onDrop={dropPanelAsFloating}
     >
       <TableHeader
         campaign={campaign.name}
@@ -8884,17 +8678,21 @@ export function VersTable({
               </small>
             </span>
             <span className="zoom-set">
-              <button type="button" aria-label={t("Riduci zoom")} onClick={() => setViewport((current) => ({
-                ...current,
-                zoom: Math.max(0.25, current.zoom - 0.1),
-              }))}>
+              <button
+                type="button"
+                aria-label={t("Riduci zoom")}
+                disabled={!activeScene || zoom <= MIN_BOARD_ZOOM}
+                onClick={() => zoomFromCenter(-0.1)}
+              >
                 −
               </button>
               <strong>{Math.round(zoom * 100)}%</strong>
-              <button type="button" aria-label={t("Aumenta zoom")} onClick={() => setViewport((current) => ({
-                ...current,
-                zoom: Math.min(2, current.zoom + 0.1),
-              }))}>
+              <button
+                type="button"
+                aria-label={t("Aumenta zoom")}
+                disabled={!activeScene || zoom >= MAX_BOARD_ZOOM}
+                onClick={() => zoomFromCenter(0.1)}
+              >
                 ＋
               </button>
             </span>
@@ -9020,16 +8818,8 @@ export function VersTable({
         {librarySide === "left" && libraryTabs}
         <div
           ref={setLeftRailTarget}
-          className={`rail-panel-stack left-rail-panel-stack ${
-            draggedPanelId ? "panel-drag-active" : ""
-          }`}
-          onDragOver={(event) => {
-            if (!event.dataTransfer.types.includes(PANEL_DRAG_MIME)) return;
-            event.preventDefault();
-            event.stopPropagation();
-            event.dataTransfer.dropEffect = "move";
-          }}
-          onDrop={(event) => dropPanelInRail(event, "left")}
+          className="rail-panel-stack left-rail-panel-stack"
+          data-panel-rail="left"
         >
           {leftDockedPanelIds.length === 0 && (
             <div className="rail-dock-empty">
@@ -9041,22 +8831,12 @@ export function VersTable({
         </div>
         {isMaster && !playerView && (
           <DockablePanelHost
-            singlePanel={singlePanel}
+            {...panelProps}
             id="scenes-list"
             title={t("Scene")}
             subtitle={`${visibleScenes.length}`}
             layout={floatingPanelLayouts["scenes-list"]}
             placement={panelDockPlacements["scenes-list"]}
-            floatingLayerTarget={floatingLayerTarget}
-            leftRailTarget={leftRailTarget}
-            rightRailTarget={rightRailTarget}
-            draggedPanelId={draggedPanelId}
-            onDockedPanelDrop={dropRelativeToDockedPanel}
-            onChange={updateFloatingPanelLayout}
-            onCommit={saveFloatingPanelLayouts}
-            onFocus={focusFloatingPanel}
-            onDockDragStart={beginPanelDockDrag}
-            onDockDragEnd={finishPanelDockDrag}
             headerActions={
                 <button
                   type="button"
@@ -9112,22 +8892,12 @@ export function VersTable({
         )}
 
         <DockablePanelHost
-          singlePanel={singlePanel}
+          {...panelProps}
           id="characters-list"
           title={t("PG")}
           subtitle={`${characters.length}`}
           layout={floatingPanelLayouts["characters-list"]}
           placement={panelDockPlacements["characters-list"]}
-          floatingLayerTarget={floatingLayerTarget}
-          leftRailTarget={leftRailTarget}
-          rightRailTarget={rightRailTarget}
-          draggedPanelId={draggedPanelId}
-          onDockedPanelDrop={dropRelativeToDockedPanel}
-          onChange={updateFloatingPanelLayout}
-          onCommit={saveFloatingPanelLayouts}
-          onFocus={focusFloatingPanel}
-          onDockDragStart={beginPanelDockDrag}
-          onDockDragEnd={finishPanelDockDrag}
           headerActions={
             <button
               type="button"
@@ -9234,22 +9004,12 @@ export function VersTable({
         </DockablePanelHost>
         {isMaster && !playerView && (
           <DockablePanelHost
-            singlePanel={singlePanel}
+            {...panelProps}
             id="campaign-assets"
             title={t("NPC")}
             subtitle={`${campaignNpcs.length}`}
             layout={floatingPanelLayouts["campaign-assets"]}
             placement={panelDockPlacements["campaign-assets"]}
-            floatingLayerTarget={floatingLayerTarget}
-            leftRailTarget={leftRailTarget}
-            rightRailTarget={rightRailTarget}
-            draggedPanelId={draggedPanelId}
-            onDockedPanelDrop={dropRelativeToDockedPanel}
-            onChange={updateFloatingPanelLayout}
-            onCommit={saveFloatingPanelLayouts}
-            onFocus={focusFloatingPanel}
-            onDockDragStart={beginPanelDockDrag}
-            onDockDragEnd={finishPanelDockDrag}
             headerActions={
               <>
                 <button
@@ -9403,22 +9163,12 @@ export function VersTable({
         )}
         {isMaster && !playerView && (
           <DockablePanelHost
-            singlePanel={singlePanel}
+            {...panelProps}
             id="asset-library"
             title={t("Asset")}
             subtitle={`${campaignSceneAssets.length}`}
             layout={floatingPanelLayouts["asset-library"]}
             placement={panelDockPlacements["asset-library"]}
-            floatingLayerTarget={floatingLayerTarget}
-            leftRailTarget={leftRailTarget}
-            rightRailTarget={rightRailTarget}
-            draggedPanelId={draggedPanelId}
-            onDockedPanelDrop={dropRelativeToDockedPanel}
-            onChange={updateFloatingPanelLayout}
-            onCommit={saveFloatingPanelLayouts}
-            onFocus={focusFloatingPanel}
-            onDockDragStart={beginPanelDockDrag}
-            onDockDragEnd={finishPanelDockDrag}
             headerActions={
               <>
                 <input
@@ -9559,64 +9309,50 @@ export function VersTable({
               : undefined
           }
         />
-        <div className="v-roll-stack">
-          <RollCard
-            entry={lastRoll}
-            portrait={rollPortrait}
-            showName={!!lastRoll && canSeeMacroRollName(lastRoll)}
-            color={lastRoll && rollerColor(lastRoll.roller_user_id)}
-            expanded={focusedPanel === "rolls"}
-            onOpen={() => openPanel("rolls")}
-          />
-          {macroRollResult && (
-            <div
-              key={macroRollResult.rollId}
-              className={`macro-roll-result ${
-                macroRollResult.rolling ? "rolling" : "settled"
-              }`}
-              data-current={
-                (lastRoll?.roller_user_id === user.uid && lastRoll.breakdown === macroRollResult.breakdown) ||
-                undefined
-              }
-              role="status"
-              aria-live="polite"
+        {macroRollResult && (
+          <div
+            key={macroRollResult.rollId}
+            className={`macro-roll-result ${
+              macroRollResult.rolling ? "rolling" : "settled"
+            }`}
+            role="status"
+            aria-live="polite"
+          >
+            <button
+              type="button"
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                closeMacroRollResult();
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+                closeMacroRollResult();
+              }}
+              aria-label={t("Chiudi risultato")}
             >
-              <button
-                type="button"
-                onPointerDown={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  closeMacroRollResult();
-                }}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  closeMacroRollResult();
-                }}
-                aria-label={t("Chiudi risultato")}
-              >
-                <CloseMark />
-              </button>
-              {macroRollResult.rolling ? (
-                <div className="macro-roll-animation">
-                  <span aria-hidden="true">
-                    <i>4</i>
-                    <i>12</i>
-                    <i>20</i>
-                  </span>
-                  <small>{t("Lancio di ")}{macroRollResult.macroName}…</small>
-                </div>
-              ) : (
-                <div className="macro-roll-content">
-                  <small>{macroRollResult.macroName}</small>
-                  <strong>{macroRollResult.total}</strong>
-                  <span title={localizeRollBreakdown(macroRollResult.breakdown, getLanguage())}>
-                    {localizeRollBreakdown(macroRollResult.formula || macroRollResult.breakdown, getLanguage())}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+              <CloseMark />
+            </button>
+            {macroRollResult.rolling ? (
+              <div className="macro-roll-animation">
+                <span aria-hidden="true">
+                  <i>4</i>
+                  <i>12</i>
+                  <i>20</i>
+                </span>
+                <small>{t("Lancio di ")}{macroRollResult.macroName}…</small>
+              </div>
+            ) : (
+              <div className="macro-roll-content">
+                <small>{macroRollResult.macroName}</small>
+                <strong>{macroRollResult.total}</strong>
+                <span title={localizeRollBreakdown(macroRollResult.breakdown, getLanguage())}>
+                  {localizeRollBreakdown(macroRollResult.formula || macroRollResult.breakdown, getLanguage())}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
         <MacroDockRow
           dockRef={macroDockRef}
           order={macroDockOrder}
@@ -10320,7 +10056,7 @@ export function VersTable({
                       tabIndex={fogObscured ? -1 : 0}
                       aria-pressed={selectedTokenIds.includes(token.id)}
                     >
-                      <TokenLabel
+                      <TokenHealthRing
                         token={token}
                         showStats={hasMasterAccess || token.owner_user_id === user.uid}
                       />
@@ -10341,7 +10077,7 @@ export function VersTable({
                           <span
                             className="board-token-resize-handle"
                             data-board-interactive="true"
-                            title={t("Ridimensiona {p0} · {p1}×{p2} caselle", { p0: token.name, p1: token.size, p2: token.size })}
+                            title={t("Ridimensiona {p0} · {p1}×{p2} caselle", { p0: t("Token"), p1: token.size, p2: token.size })}
                             onPointerDown={(event) =>
                               startTokenResize(event, token)
                             }
@@ -10446,9 +10182,7 @@ export function VersTable({
       </section>
 
       <aside
-        className={`detail-rail dockable-detail-rail ${
-          draggedPanelId ? "panel-drag-active" : ""
-        }`}
+        className="detail-rail dockable-detail-rail"
       >
         {rails.right && (
           <RailHeading side="right" single={!!singlePanel} onClose={() => closeRail("right")} />
@@ -10456,16 +10190,8 @@ export function VersTable({
         {librarySide === "right" && libraryTabs}
         <div
           ref={setRightRailTarget}
-          className={`rail-panel-stack right-rail-panel-stack ${
-            draggedPanelId ? "panel-drag-active" : ""
-          }`}
-          onDragOver={(event) => {
-            if (!event.dataTransfer.types.includes(PANEL_DRAG_MIME)) return;
-            event.preventDefault();
-            event.stopPropagation();
-            event.dataTransfer.dropEffect = "move";
-          }}
-          onDrop={(event) => dropPanelInRail(event, "right")}
+          className="rail-panel-stack right-rail-panel-stack"
+          data-panel-rail="right"
         >
           {rightDockedPanelIds.length === 0 && (
             <div className="rail-dock-empty">
@@ -10494,22 +10220,12 @@ export function VersTable({
         aria-label={t("Pannelli personali del tavolo")}
       >
         <DockablePanelHost
-          singlePanel={singlePanel}
+          {...panelProps}
           id="token"
           title={t("Token")}
           subtitle={selectedToken?.name ?? t("Nessuna selezione")}
           layout={floatingPanelLayouts.token}
           placement={panelDockPlacements.token}
-          floatingLayerTarget={floatingLayerTarget}
-          leftRailTarget={leftRailTarget}
-          rightRailTarget={rightRailTarget}
-          draggedPanelId={draggedPanelId}
-          onDockedPanelDrop={dropRelativeToDockedPanel}
-          onChange={updateFloatingPanelLayout}
-          onCommit={saveFloatingPanelLayouts}
-          onFocus={focusFloatingPanel}
-          onDockDragStart={beginPanelDockDrag}
-          onDockDragEnd={finishPanelDockDrag}
         >
           <div className="detail-content">
             {selectedToken && canViewSelectedTokenStats ? (
@@ -10917,22 +10633,12 @@ export function VersTable({
         </DockablePanelHost>
 
         <DockablePanelHost
-          singlePanel={singlePanel}
+          {...panelProps}
           id="initiative"
           title={t("Iniziativa")}
           subtitle={t("Round {p0} · {p1} token", { p0: runningInitiative?.round ?? 1, p1: displayedInitiativeTokenCount })}
           layout={floatingPanelLayouts.initiative}
           placement={panelDockPlacements.initiative}
-          floatingLayerTarget={floatingLayerTarget}
-          leftRailTarget={leftRailTarget}
-          rightRailTarget={rightRailTarget}
-          draggedPanelId={draggedPanelId}
-          onDockedPanelDrop={dropRelativeToDockedPanel}
-          onChange={updateFloatingPanelLayout}
-          onCommit={saveFloatingPanelLayouts}
-          onFocus={focusFloatingPanel}
-          onDockDragStart={beginPanelDockDrag}
-          onDockDragEnd={finishPanelDockDrag}
         >
           <div className="detail-content initiative-panel">
             <div className="round-heading">
@@ -11243,65 +10949,23 @@ export function VersTable({
         </DockablePanelHost>
 
         <DockablePanelHost
-          singlePanel={singlePanel}
+          {...panelProps}
           id="rolls"
           title={t("Rolls")}
           layout={floatingPanelLayouts.rolls}
           placement={panelDockPlacements.rolls}
-          floatingLayerTarget={floatingLayerTarget}
-          leftRailTarget={leftRailTarget}
-          rightRailTarget={rightRailTarget}
-          draggedPanelId={draggedPanelId}
-          onDockedPanelDrop={dropRelativeToDockedPanel}
-          onChange={updateFloatingPanelLayout}
-          onCommit={saveFloatingPanelLayouts}
-          onFocus={focusFloatingPanel}
-          onDockDragStart={beginPanelDockDrag}
-          onDockDragEnd={finishPanelDockDrag}
         >
           <div className="detail-content dice-roll-log-panel">
             {diceRollLog.length > 0 ? (
               <div className="dice-roll-log-list">
-                {diceRollLog.slice(0, DICE_ROLL_LOG_LIMIT).map((entry) => {
-                  const showMacroName = canSeeMacroRollName(entry);
-                  const title =
-                    entry.roll_kind === "quick_die"
-                      ? entry.roller_name
-                      : showMacroName
-                        ? entry.roll_name
-                        : entry.actor_name;
-                  const subtitle =
-                    entry.roll_kind === "macro" && showMacroName
-                      ? entry.actor_name
-                      : null;
-
-                  return (
-                    <article
-                      className={`dice-roll-log-entry ${
-                        subtitle ? "" : "without-actor"
-                      }`}
-                      key={entry.id}
-                      style={
-                        {
-                          "--roller-color": rollerColor(entry.roller_user_id),
-                        } as React.CSSProperties
-                      }
-                    >
-                      <strong className="dice-roll-log-name" title={title}>
-                        {entry.details?.comparison
-                          ? `${entry.details.comparison.mode.toUpperCase()} · ${title}`
-                          : title}
-                      </strong>
-                      {subtitle && (
-                        <span className="dice-roll-log-actor">
-                          {subtitle}
-                        </span>
-                      )}
-                      <output>{entry.total}</output>
-                      <RollBreakdown entry={entry} />
-                    </article>
-                  );
-                })}
+                {diceRollLog.slice(0, DICE_ROLL_LOG_LIMIT).map((entry) => (
+                  <RollLogEntry
+                    key={entry.id}
+                    entry={entry}
+                    showMacroName={canSeeMacroRollName(entry)}
+                    color={rollerColor(entry.roller_user_id)}
+                  />
+                ))}
               </div>
             ) : (
               <div className="dice-roll-log-empty">
@@ -11315,22 +10979,12 @@ export function VersTable({
 
         {isMaster && !playerView && (
           <DockablePanelHost
-            singlePanel={singlePanel}
+            {...panelProps}
             id="scene"
             title={t("Scena")}
             subtitle={activeScene?.name ?? t("Nessuna scena")}
             layout={floatingPanelLayouts.scene}
             placement={panelDockPlacements.scene}
-            floatingLayerTarget={floatingLayerTarget}
-            leftRailTarget={leftRailTarget}
-            rightRailTarget={rightRailTarget}
-            draggedPanelId={draggedPanelId}
-            onDockedPanelDrop={dropRelativeToDockedPanel}
-            onChange={updateFloatingPanelLayout}
-            onCommit={saveFloatingPanelLayouts}
-            onFocus={focusFloatingPanel}
-            onDockDragStart={beginPanelDockDrag}
-            onDockDragEnd={finishPanelDockDrag}
           >
             {activeScene ? (
               <div className="detail-content scene-settings">

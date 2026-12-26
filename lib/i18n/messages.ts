@@ -15,8 +15,6 @@ export const english: Record<string, string> = {
   "Pannelli laterali": "Side panels",
   "Mostra o nascondi l’HUD": "Show or hide the HUD",
   "Classe armatura": "Armor class",
-  "Apri la cronaca dei tiri": "Open roll history",
-  "Cronaca": "History",
   "Carica": "Upload",
   "Crea": "Create",
   "Nuova sezione": "New section",

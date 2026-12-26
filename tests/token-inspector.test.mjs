@@ -1,4 +1,5 @@
 import { translate } from "../lib/i18n/translate.ts";
+import { zoomBoardAt } from "../lib/vers/board-zoom.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -22,6 +23,7 @@ const handlers = [
   "startTokenMove", "boardPointerDown", "boardPointerMove", "boardPointerUp",
   "updateTokenSelectionBox", "startSceneAssetMove", "chooseBoardTool",
   "viewportPointerDown", "viewportPointerMove", "viewportPointerUp",
+  "viewportRef", "zoomFromCenter", "clampValue",
   "deleteToken", "deleteSelectedTokens",
 ];
 const code = ts.transpileModule([
@@ -46,7 +48,8 @@ function setup() {
   }
   const ctx = {
     t: (key, values) => translate(key, "it", values),
-    Element, Math, Set, Map,
+    Element, Math, Set, Map, zoomBoardAt, useCallback: (fn) => fn,
+    WheelEvent: { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 },
     activeSceneId: "scene",
     activeScene: { id: "scene", grid_cell_px: 20, grid_offset_x: 0, grid_offset_y: 0, fog_enabled: true },
     tokens: [a, b, c], revealedTokens: [a, b, c], revealedTokenIds: new Set(["a", "b", "c"]),
@@ -259,4 +262,41 @@ test("group deletion only clears the inspector if its token was part of the grou
   ctx.databaseError = { message: "denied" };
   await ctx.deleteToken();
   assert.equal(ctx.selectedToken.id, "a");
+});
+
+test("the wheel respects viewport offsets, line and page units and listener cleanup", () => {
+  const { ctx } = setup();
+  const viewport = Object.assign(new EventTarget(), {
+    getBoundingClientRect: () => ({ left: 80, top: 21 }),
+    clientLeft: 2, clientTop: 1, clientHeight: 720,
+  });
+  const wheel = (deltaY, deltaMode) => viewport.dispatchEvent(
+    Object.assign(new Event("wheel", { cancelable: true }), {
+      clientX: 391, clientY: 235, deltaY, deltaMode,
+    }),
+  );
+  const remove = ctx.viewportRef(viewport);
+  for (const [mode, amount, pixels] of [[0, -125, -125], [1, -3, -96], [2, -1, -720], [0, -7000, -7000]]) {
+    const expected = zoomBoardAt(ctx.viewport, { x: 309, y: 213 }, -pixels * 0.0008);
+    assert.equal(wheel(amount, mode), false);
+    assert.deepEqual(plain(ctx.viewport), expected);
+  }
+  assert.equal(ctx.viewport.zoom, 8);
+  remove();
+  assert.ok(wheel(800, 0));
+  assert.equal(ctx.viewport.zoom, 8);
+});
+
+test("zoom buttons anchor to the viewport center or the nearest edge of a small map", () => {
+  const { ctx } = setup();
+  ctx.boardRef = { current: { parentElement: { clientWidth: 1024, clientHeight: 768 } } };
+  ctx.activeBoardWidth = 1600;
+  ctx.activeBoardHeight = 1200;
+  const centered = zoomBoardAt(ctx.viewport, { x: 512, y: 384 }, 0.1);
+  ctx.zoomFromCenter(0.1);
+  assert.deepEqual(plain(ctx.viewport), centered);
+  ctx.viewport = { zoom: 0.25, pan: { x: 20, y: 480 } };
+  const small = zoomBoardAt(ctx.viewport, { x: 420, y: 480 }, 0.1);
+  ctx.zoomFromCenter(0.1);
+  assert.deepEqual(plain(ctx.viewport), small);
 });
