@@ -446,6 +446,8 @@ export const french: Record<string, string> = {
   "Creazione…": "Création…",
   "Salva modifiche": "Enregistrer les modifications",
   "Caricamento file…": "Importation du fichier…",
+  "Barre macro precedenti": "Barres de macros précédentes",
+  "Barre macro successive": "Barres de macros suivantes",
   "Dado rapido e macro aperte": "Dés rapides et macros ouvertes",
   "Bonus e bonus temporanei una sola volta.": "Les bonus et bonus temporaires ne s’appliquent qu’une fois.",
   "ADV · Vantaggio": "ADV · Avantage",

@@ -446,6 +446,8 @@ export const german: Record<string, string> = {
   "Creazione…": "Wird erstellt…",
   "Salva modifiche": "Änderungen speichern",
   "Caricamento file…": "Datei wird hochgeladen…",
+  "Barre macro precedenti": "Vorherige Makroleisten",
+  "Barre macro successive": "Nächste Makroleisten",
   "Dado rapido e macro aperte": "Schnellwürfel und offene Makros",
   "Bonus e bonus temporanei una sola volta.": "Boni und temporäre Boni werden nur einmal angewendet.",
   "ADV · Vantaggio": "ADV · Vorteil",

@@ -135,7 +135,7 @@ function component(name) {
   }).outputText;
   const exports = {};
   new Function("require", "exports", compiled)((id) => {
-    if (id === "./Ornaments") return ornaments;
+    if (id === "./Ornaments" || id === "./table/Ornaments") return ornaments;
     if (id.startsWith("@/lib/")) return require(`../${id.slice(2)}.ts`);
     return require(id);
   }, exports);
@@ -146,6 +146,29 @@ const { MacroTray } = component("MacroTray");
 const { TokenHealthRing, CharacterCard, RollLogEntry } = component("TableCards");
 const { QuickDieCount } = component("QuickDieCount");
 const { TurnOrder, TableHeader } = component("TableHeader");
+const { MacroDockRow } = component("../MacroDockRow");
+
+test("the quick die stays outside the scrolling trays, including custom positions", () => {
+  const die = "quick-die";
+  const a = "character:a";
+  const b = "character:b";
+  const row = (order, visible, compact = false) => {
+    const markup = renderToStaticMarkup(element(MacroDockRow, {
+      order, compact, dockRef: { current: null },
+    }, [die, ...visible].map((id) =>
+      element("aside", { key: id, "data-macro-dock-id": id }, id === die ? "D" : id.slice(-1)),
+    )));
+    return markup
+      .replace(/<div class="macro-dock-track">(.*?)<\/div>/g, "[$1]")
+      .replace(/<[^>]+>/g, "");
+  };
+  assert.equal(row([die], []), "[]D");
+  assert.equal(row([die], [a, b]), "[ab]D");
+  assert.equal(row([die, b, a], [a, b]), "D[ba]");
+  assert.equal(row([a, die, b], [a, b]), "[a]D[b]");
+  assert.equal(row([a, die, b], [b]), "[]D[b]");
+  assert.equal(row([a, die, b], [b, a], true), "[ab]D");
+});
 
 test("the number of dice is directly editable between bounded step buttons", () => {
   for (const count of [1, 13, 50]) {
