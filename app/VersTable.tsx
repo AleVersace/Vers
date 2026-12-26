@@ -56,6 +56,7 @@ import {
 } from "@/lib/vers/macro-roll";
 import {
   characterMacroDockId,
+  mergeMacroDockOrder,
   QUICK_DIE_DOCK_ID,
   readMacroDockOrder,
 } from "@/lib/vers/macro-dock-order";
@@ -2867,6 +2868,9 @@ export function VersTable({
       setMacroMenu(null);
       setCategoryMenu(null);
     };
+    const track = macroDockRef.current
+      ?.querySelector(".macro-action-menu.board")
+      ?.closest(".macro-dock-track");
     const outside = (event: globalThis.PointerEvent) => {
       const target = event.target as Node;
       if (
@@ -2883,9 +2887,11 @@ export function VersTable({
     };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
+    track?.addEventListener("scroll", dismiss);
     return () => {
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape);
+      track?.removeEventListener("scroll", dismiss);
     };
   }, [macroMenu, categoryMenu]);
 
@@ -6050,6 +6056,10 @@ export function VersTable({
       }
     }
     if (closing) {
+      // Remember the slot for this session without writing a profile on every toggle.
+      setMacroDockOrder((order) =>
+        mergeMacroDockOrder(order, openMacroCharacterIds.map(characterMacroDockId)),
+      );
       setCollapsedMacroCharacterIds((current) =>
         current.filter((characterId) => characterId !== character.id),
       );
@@ -8506,7 +8516,6 @@ export function VersTable({
   };
   const libraryOpen = isLibraryPanel(focusedPanel);
   const librarySide = libraryOpen ? focusedSide : null;
-  const manyDocks = openMacroCharacters.length > 1;
 
   const openPanel = (id: FloatingPanelId, toggle = true) => {
     if (!availablePanelIds.includes(id)) return;
@@ -8606,23 +8615,6 @@ export function VersTable({
     menu.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [macroMenu, categoryMenu]);
 
-  const previousDocks = useRef<string[]>([]);
-  useLayoutEffect(() => {
-    const added = openMacroCharacterIds.find((id) => !previousDocks.current.includes(id));
-    previousDocks.current = openMacroCharacterIds;
-    const row = macroDockRef.current;
-    if (!row || !added || row.scrollWidth <= row.clientWidth) return;
-    const dock = Array.from(row.children).find(
-      (element) =>
-        element.getAttribute("data-macro-dock-id") === characterMacroDockId(added),
-    );
-    if (!dock) return;
-    // Reveal the new dock without scrolling the table or any ancestor.
-    const bounds = row.getBoundingClientRect();
-    const target = dock.getBoundingClientRect();
-    if (target.left < bounds.left) row.scrollLeft += target.left - bounds.left;
-    else if (target.right > bounds.right) row.scrollLeft += target.right - bounds.right;
-  }, [openMacroCharacterIds]);
   if (loading) {
     return (
       <main className="table-loading">
@@ -8638,11 +8630,9 @@ export function VersTable({
       data-hud-hidden={hudHidden || undefined}
       aria-keyshortcuts="H"
       data-v-library={librarySide || undefined}
-      className={`vers-shell cattedrale ${compact || manyDocks ? "v-compact" : ""} ${
-        manyDocks ? "v-several" : ""
-      } ${!rails.left ? "left-is-collapsed" : ""} ${
-        !rails.right ? "right-is-collapsed" : ""
-      }`}
+      className={`vers-shell cattedrale ${compact ? "v-compact" : ""} ${
+        !rails.left ? "left-is-collapsed" : ""
+      } ${!rails.right ? "right-is-collapsed" : ""}`}
     >
       <TableHeader
         campaign={campaign.name}
@@ -9355,6 +9345,7 @@ export function VersTable({
         )}
         <MacroDockRow
           dockRef={macroDockRef}
+          compact={compact}
           order={macroDockOrder}
           onOrderChange={updateMacroDockOrder}
           onReorderStart={closeMenusForDockReorder}

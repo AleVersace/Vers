@@ -512,6 +512,8 @@ export const english: Record<string, string> = {
   "Creazione…": "Creating…",
   "Salva modifiche": "Save changes",
   "Caricamento file…": "Uploading file…",
+  "Barre macro precedenti": "Previous macro bars",
+  "Barre macro successive": "Next macro bars",
   "Dado rapido e macro aperte": "Quick dice and open macros",
   "Bonus e bonus temporanei una sola volta.":
     "Bonuses and temporary bonuses apply once.",
