@@ -265,6 +265,17 @@ export function TableHeader({
             </button>
             <button
               type="button"
+              data-open="rolls"
+              onClick={() => {
+                setSettings(false);
+                onOpen("rolls");
+              }}
+            >
+              <TableIcon name="scroll" size={17} />
+              {t("Rolls")}
+            </button>
+            <button
+              type="button"
               className="v-open-side"
               aria-expanded={panelsOpen}
               onClick={() => {

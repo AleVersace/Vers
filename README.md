@@ -45,16 +45,19 @@ make playing faster and easier, not to cover every possible rule or setting.
   reusable macro buttons. Add temporary bonuses, use ADV/DIS and share results
   in the roll log. ADV/DIS compare two complete base-dice totals and apply
   bonuses only once. Enter 1 to 50 quick dice directly or use **−** and **+**.
-  The roll log card grows to show the latest roll, with dice, modifiers and
-  subtotals by damage type. Click it to see earlier rolls.
-- **A map you can work on quickly:** zoom toward the cursor, measure distances,
-  place tokens and props, draw, ping and reveal fog without leaving the table.
+  Open **Rolls** from the **GM** or **Player** menu for the group’s roll
+  history, including dice, modifiers and subtotals by damage type.
+- **A map you can work on quickly:** zoom from 25% to 800% with the wheel
+  at the pointer or use **−** and **+** to zoom around the center of the view.
+  Select a token to read its name in the character card. Measure distances,
+  place props, draw, ping and reveal fog without leaving the table.
   The top bar fades after three seconds away from the top edge. Move the
   pointer back to the edge to reveal it. Touch controls stay visible.
   Press **H** to hide the HUD and press it again to restore the same view.
 - **Controls that stay close to play:** token details remain selected while you
-  use map tools; panels can be docked, resized and rearranged, and macro docks
-  can be reordered by dragging.
+  use map tools. Drag a panel by its title or grip to float it over the map
+  or dock it in an open sidebar. Press **Esc** to cancel a drag. You can also
+  resize panels and drag macro docks to reorder them.
 - **A shared table, separate views:** live player scenes, a master view, reusable
   characters and NPCs, and initiative tools for encounters.
   Choose **Master → Initiative → Start combat** to show the turn order

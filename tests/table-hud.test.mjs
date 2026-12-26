@@ -135,7 +135,7 @@ function component(name) {
   }).outputText;
   const exports = {};
   new Function("require", "exports", compiled)((id) => {
-    if (id === "./Ornaments") return ornaments;
+    if (id === "./Ornaments" || id === "./table/Ornaments") return ornaments;
     if (id.startsWith("@/lib/")) return require(`../${id.slice(2)}.ts`);
     return require(id);
   }, exports);
@@ -143,9 +143,32 @@ function component(name) {
 }
 const ornaments = component("Ornaments");
 const { MacroTray } = component("MacroTray");
-const { TokenLabel, CharacterCard, RollCard, RollBreakdown } = component("TableCards");
+const { TokenHealthRing, CharacterCard, RollLogEntry } = component("TableCards");
 const { QuickDieCount } = component("QuickDieCount");
 const { TurnOrder, TableHeader } = component("TableHeader");
+const { MacroDockRow } = component("../MacroDockRow");
+
+test("the quick die stays outside the scrolling trays, including custom positions", () => {
+  const die = "quick-die";
+  const a = "character:a";
+  const b = "character:b";
+  const row = (order, visible, compact = false) => {
+    const markup = renderToStaticMarkup(element(MacroDockRow, {
+      order, compact, dockRef: { current: null },
+    }, [die, ...visible].map((id) =>
+      element("aside", { key: id, "data-macro-dock-id": id }, id === die ? "D" : id.slice(-1)),
+    )));
+    return markup
+      .replace(/<div class="macro-dock-track">(.*?)<\/div>/g, "[$1]")
+      .replace(/<[^>]+>/g, "");
+  };
+  assert.equal(row([die], []), "[]D");
+  assert.equal(row([die], [a, b]), "[ab]D");
+  assert.equal(row([die, b, a], [a, b]), "D[ba]");
+  assert.equal(row([a, die, b], [a, b]), "[a]D[b]");
+  assert.equal(row([a, die, b], [b]), "[]D[b]");
+  assert.equal(row([a, die, b], [b, a], true), "[ab]D");
+});
 
 test("the number of dice is directly editable between bounded step buttons", () => {
   for (const count of [1, 13, 50]) {
@@ -240,6 +263,27 @@ test("all assigned and unassigned macros remain available beyond two rows", () =
   assert.equal(macroAbbreviation("CA"), "CA");
 });
 
+test("both roles can reach the rolls panel through the table menu", () => {
+  for (const master of [false, true]) {
+    const header = renderToStaticMarkup(element(TableHeader, { campaign: "Test", master }));
+    assert.match(header, /data-open="rolls".*Tiri/);
+  }
+});
+
+test("board tokens never display their name and only draw a usable, authorized HP ring", () => {
+  const render = (hp_current, hp_max, showStats = true) => renderToStaticMarkup(element(TokenHealthRing, {
+    token: { name: "Scout", hp_current, hp_max }, showStats,
+  }));
+  for (const empty of [render(8, 12, false), render(null, 12), render(8, null), render(8, 0)]) {
+    assert.equal(empty, "");
+  }
+  for (const hp of [0, 5, 10, 11]) {
+    const ring = render(hp, 10);
+    assert.doesNotMatch(ring, /Scout/);
+    assert.ok(ring.includes(`stroke-dasharray="${Math.min(100, hp * 10)} 100"`));
+  }
+});
+
 test("the HUD respects hidden token stats and private macro names", () => {
   const token = { name: "Scout", hp_current: 41, hp_max: 53, armor_class: 19, temp_hp: 7 };
   for (const showStats of [false, true]) {
@@ -247,8 +291,9 @@ test("the HUD respects hidden token stats and private macro names", () => {
     assert.match(card, /Scout/);
     assert.equal(card.includes("v-life"), showStats);
     assert.equal(card.includes("v-armor"), showStats);
-    const label = renderToStaticMarkup(element(TokenLabel, { token, showStats }));
-    assert.equal(label.includes("stroke-dasharray"), showStats);
+    const ring = renderToStaticMarkup(element(TokenHealthRing, { token, showStats }));
+    assert.doesNotMatch(ring, /Scout/);
+    assert.equal(ring.includes("stroke-dasharray"), showStats);
     const entry = {
       id: "roll",
       roll_kind: "macro",
@@ -258,13 +303,13 @@ test("the HUD respects hidden token stats and private macro names", () => {
       total: 14,
       breakdown: "4 + 4 + 6",
     };
-    const log = renderToStaticMarkup(element(RollCard, { entry, showName: showStats }));
+    const log = renderToStaticMarkup(element(RollLogEntry, { entry, showMacroName: showStats }));
     assert.equal(log.includes("Secret"), showStats);
     assert.match(log, /Scout/);
   }
 });
 
-test("the latest roll shows the complete history breakdown without revealing a private name", () => {
+test("the rolls panel shows the complete breakdown without revealing a private name", () => {
   const entry = {
     id: "latest",
     roll_kind: "macro",
@@ -291,18 +336,16 @@ test("the latest roll shows the complete history breakdown without revealing a p
       ],
     },
   };
-  const history = renderToStaticMarkup(element(RollBreakdown, { entry }));
-  const card = renderToStaticMarkup(element(RollCard, { entry, showName: false }));
-  assert.ok(card.includes(history));
+  const card = renderToStaticMarkup(element(RollLogEntry, { entry, showMacroName: false }));
   assert.doesNotMatch(card, /Private macro/);
   assert.match(card, /Scout/);
   assert.match(card, /ADV · dadi 3 \/ 11 → tiro 2: 11/);
   assert.match(card, /Elettricità.*−2.*= 5.*Fuoco.*= 6.*Sanguinamento.*= 3/);
   assert.equal(card.match(/<sup>BT<\/sup>/g).length, 2);
-  assert.match(card, /<b>14<\/b>/);
+  assert.match(card, /<output>14<\/output>/);
 });
 
-test("the latest quick roll includes every die even at the 50-dice limit", () => {
+test("the rolls panel includes every quick die even at the 50-dice limit", () => {
   const results = Array.from({ length: 50 }, (_, index) => index % 20 + 1);
   const total = results.reduce((sum, value) => sum + value, 0);
   const entry = {
@@ -314,7 +357,7 @@ test("the latest quick roll includes every die even at the 50-dice limit", () =>
     total,
     details: { dice: results.map((result) => ({ sides: 20, result })), bonuses: [] },
   };
-  const html = renderToStaticMarkup(element(RollCard, { entry }));
+  const html = renderToStaticMarkup(element(RollLogEntry, { entry }));
   assert.ok(html.includes(`<code>${entry.breakdown}</code>`));
   assert.doesNotMatch(html, /v-damage-row/);
   assert.match(html, /Player/);

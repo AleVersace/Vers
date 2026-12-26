@@ -207,12 +207,19 @@ export function MacroTray({
     const element = rail.current;
     const current = element?.querySelector<HTMLElement>(".current");
     if (!element || !current) return;
-    const viewport = element.getBoundingClientRect();
-    const bounds = current.getBoundingClientRect();
-    if (bounds.left < viewport.left || bounds.right > viewport.right) {
-      element.scrollLeft +=
-        bounds.left - viewport.left - (viewport.width - bounds.width) / 2;
-    }
+    // Sharing the row with another character can narrow an already open tray.
+    const revealSection = () => {
+      const viewport = element.getBoundingClientRect();
+      const bounds = current.getBoundingClientRect();
+      if (bounds.left < viewport.left || bounds.right > viewport.right) {
+        element.scrollLeft +=
+          bounds.left - viewport.left - Math.max(0, (viewport.width - bounds.width) / 2);
+      }
+    };
+    revealSection();
+    const observer = new ResizeObserver(revealSection);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [active?.id]);
 
   useEffect(() => {

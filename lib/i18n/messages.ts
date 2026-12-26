@@ -15,8 +15,6 @@ export const english: Record<string, string> = {
   "Pannelli laterali": "Side panels",
   "Mostra o nascondi l’HUD": "Show or hide the HUD",
   "Classe armatura": "Armor class",
-  "Apri la cronaca dei tiri": "Open roll history",
-  "Cronaca": "History",
   "Carica": "Upload",
   "Crea": "Create",
   "Nuova sezione": "New section",
@@ -514,6 +512,8 @@ export const english: Record<string, string> = {
   "Creazione…": "Creating…",
   "Salva modifiche": "Save changes",
   "Caricamento file…": "Uploading file…",
+  "Barre macro precedenti": "Previous macro bars",
+  "Barre macro successive": "Next macro bars",
   "Dado rapido e macro aperte": "Quick dice and open macros",
   "Bonus e bonus temporanei una sola volta.":
     "Bonuses and temporary bonuses apply once.",

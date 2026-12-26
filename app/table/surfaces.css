@@ -154,19 +154,6 @@ body > .damage-type-options {
   font: 400 15px var(--title);
 }
 /* Map surface, tokens and selection. */
-:where(.cattedrale) .board-stage,
-:where(.cattedrale) .board-viewport {
-  background: radial-gradient(ellipse at 50% 32%, #211925, #090811 90%);
-}
-:where(.cattedrale) .board-viewport:after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  content: "";
-}
-:where(.cattedrale) .vers-board.empty-board {
-  background: radial-gradient(#38293c55, #0806103a), #19141f;
-}
 :where(.cattedrale) .board-grid {
   background-image:
     linear-gradient(#e9e0db26 1px, transparent 1px), linear-gradient(90deg, #e9e0db26 1px, transparent 1px);
