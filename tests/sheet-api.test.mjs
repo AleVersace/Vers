@@ -308,3 +308,81 @@ test("database refusals become stable error codes; other failures stay generic",
   }
   assert.equal(sheetDatabaseError("something else"), null);
 });
+
+test("PF2e checks disclose DC and degree only to the requesting sheet", async () => {
+  for (const kind of ["check", "skill", "save", "attack", "strike", "spell", "flat", "perception", "initiative"]) {
+    for (const [natural, bonus, dc, degree] of [
+      [10, 4, 24, 0], [10, 4, 23, 1], [10, 4, 15, 1], [10, 4, 14, 2],
+      [10, 4, 5, 2], [10, 4, 4, 3], [1, 21, 12, 2], [20, 1, 40, 1],
+      [20, 1, 21, 3], [1, 1, 20, 0], [1, 4, 0, 1],
+    ]) {
+      const setup = installation();
+      setup.factory().rollDie = () => natural;
+      const body = rollBody({ system: "pf2e", formula: `1d20+${bonus}`, kind, dc, degree: 3 - degree });
+      const response = await sheetRequest(request("rolls", { method: "POST", body }), "roll", setup.factory);
+      assert.equal(response.status, 201);
+      const { roll } = await response.json();
+      assert.equal(roll.total, natural + bonus);
+      assert.deepEqual([roll.kind, roll.dc, roll.degree], [kind, dc, degree]);
+      const [logged] = setup.calls.recordRoll;
+      for (const key of ["dc", "degree", "kind"]) {
+        assert.equal(key in logged, false);
+        assert.equal(key in logged.details, false);
+      }
+    }
+  }
+});
+
+test("fortune keeps the chosen die in both the record and PF2e degree", async () => {
+  for (const keep of ["higher", "lower"]) {
+    for (const pair of [[1, 20], [20, 1], [15, 15], [2, 10]]) {
+      const setup = installation();
+      let count = 0;
+      setup.factory().rollDie = () => pair[count++];
+      const body = rollBody({ system: "pf2e", formula: "2d20+5-2", kind: "attack", keep, dc: 13 });
+      const response = await sheetRequest(request("rolls", { method: "POST", body }), "roll", setup.factory);
+      assert.equal(response.status, 201);
+      const { roll } = await response.json();
+      const die = keep === "higher" ? Math.max(...pair) : Math.min(...pair);
+      assert.equal(count, 2);
+      assert.deepEqual(roll.dice.map((d) => d.result), pair);
+      assert.equal(roll.total, die + 3);
+      assert.equal(roll.degree, die === 20 ? 3 : die === 1 ? 0 : die >= 10 ? 2 : 1);
+      const [logged] = setup.calls.recordRoll;
+      assert.equal(logged.total, die + 3);
+      assert.match(logged.formula, keep === "higher" ? /^2d20kh1/ : /^2d20kl1/);
+      assert.ok(logged.breakdown.includes(`keep ${keep}: ${die}`));
+    }
+  }
+});
+
+test("an unknown DC stays unknown and damage never grades as a check", async () => {
+  for (const kind of ["damage", "healing", "skill", undefined]) {
+    const setup = installation();
+    const body = rollBody({ system: "pf2e", kind });
+    const response = await sheetRequest(request("rolls", { method: "POST", body }), "roll", setup.factory);
+    assert.equal(response.status, 201);
+    const { roll } = await response.json();
+    assert.equal(roll.kind, kind);
+    assert.equal("degree" in roll, false);
+    assert.equal("dc" in roll, false);
+  }
+});
+
+test("invalid PF2e check data is rejected before recording a roll", async () => {
+  for (const extra of [
+    { system: "dnd5e" }, { kind: "unknown" }, { kind: undefined }, { kind: null },
+    { dc: "14" }, { dc: 10.1 }, { dc: 10001 }, { dc: -1 }, { dc: null },
+    { kind: "damage" }, { kind: "healing" }, { formula: "1d10" }, { formula: "2d20" },
+    { keep: "higher" }, { keep: "lower" }, { keep: "first" }, { damageType: "fire" },
+    { formula: "1d20+1d4", keep: "higher" },
+    { formula: undefined, parts: [{ formula: "d20" }, { formula: "+3" }] },
+  ]) {
+    const setup = installation();
+    const body = rollBody({ system: "pf2e", kind: "save", dc: 14, ...extra });
+    const response = await sheetRequest(request("rolls", { method: "POST", body }), "roll", setup.factory);
+    assert.equal(response.status, 400, JSON.stringify(body));
+    assert.deepEqual(await response.json(), { error: "invalid_request" });
+    assert.equal(setup.calls.recordRoll.length, 0);
+  }
+});

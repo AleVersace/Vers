@@ -1,4 +1,5 @@
 import type { DiceRollLogEntry, RollSystem } from "./types";
+import { sheetCheck, sheetDegree, type SheetCheck } from "./sheet-check.ts";
 import {
   parseSheetFormula,
   rollSheetParts,
@@ -229,6 +230,7 @@ interface RollRequest {
   name: string;
   system: RollSystem;
   parts: SheetRollPart[];
+  check?: SheetCheck;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -285,7 +287,10 @@ function rollRequest(body: unknown): RollRequest {
       throw new SheetApiError(400, "invalid_formula");
     }
   }
+  const check = sheetCheck(body, rolled);
+  if (check === null) throw new SheetApiError(400, "invalid_request");
   return {
+    check,
     campaignId: campaignId.toLowerCase(),
     characterId: characterId.toLowerCase(),
     name: rollName(name),
@@ -312,10 +317,17 @@ const presentLinkOptions = (app: SheetApp, options: SheetLinkOptions) => ({
   ),
 });
 
-const presentRoll = (entry: DiceRollLogEntry) => {
+const presentRoll = (entry: DiceRollLogEntry, check?: SheetCheck) => {
   const dice = entry.details?.dice ?? [];
   const bonuses = entry.details?.bonuses ?? [];
+  const natural = check?.keep
+    ? (check.keep === "higher" ? Math.max : Math.min)(...dice.map((d) => d.result))
+    : dice[0]?.result;
   return {
+    ...check,
+    ...(check?.dc !== undefined && dice.length && natural !== undefined
+      ? { degree: sheetDegree(entry.total, check.dc, natural) }
+      : {}),
     id: entry.id,
     campaignId: entry.campaign_id,
     characterId: entry.character_id,
@@ -381,6 +393,7 @@ export async function sheetRequest(
       input.parts,
       input.system,
       dependencies.rollDie,
+      input.check?.keep,
     );
     const entry = await dependencies.recordRoll({
       appId: app.id,
@@ -390,7 +403,7 @@ export async function sheetRequest(
       name: input.name,
       ...rolled,
     });
-    return json(origin, 201, { roll: presentRoll(entry) });
+    return json(origin, 201, { roll: presentRoll(entry, input.check) });
   } catch (error) {
     if (error instanceof SheetApiError) {
       return json(origin, error.status, { error: error.code });

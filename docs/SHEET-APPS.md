@@ -164,6 +164,23 @@ the roll has dice; the limits above apply to the whole roll.
 }
 ```
 
+Pathfinder sheets can add optional check information to this same request.
+For instance, on a Strike, send `"system": "pf2e"`, `"formula": "1d20+7"`,
+`"kind": "strike"` and `"dc": 21` alongside the campaign, character and name.
+
+- A check `kind` can be `check`, `skill`, `save`, `attack`, `strike`, `spell`,
+  `flat`, `perception` or `initiative`. Use one untyped d20 with flat modifiers.
+  For fortune and misfortune, send two d20s and `"keep": "higher"` or
+  `"keep": "lower"`. Both dice appear in the log. Only the kept die counts.
+- `dc` is an optional integer from 0 to 10000. Omit it when the GM keeps the
+  difficulty private. A `kind` of `damage` or `healing` accepts no `dc` or `keep`.
+- Only the requesting sheet receives the check metadata. If it sent a DC,
+  `roll.degree` ranges from 0 (critical failure) through 1 (failure) and 2
+  (success) to 3 (critical success). Vers compares the recorded total to the
+  DC, including the ten-point thresholds and a one-step change for a natural
+  1 or 20. The sheet handles any further adjustments specific to an ability.
+  Older clients can keep sending ordinary rolls unchanged.
+
 The response (`201`) is the recorded roll, with each die and modifier's
 damage type (`""` for none):
 

@@ -133,6 +133,7 @@ export function rollSheetParts(
   parts: readonly SheetRollPart[],
   system: RollSystem,
   rollDie: (sides: number) => number,
+  keep?: "higher" | "lower",
 ): SheetRollResult {
   const suffix = (damageType: RollDamageTypeValue) => {
     const label = rollDamageTypeLabel(damageType, system);
@@ -148,13 +149,16 @@ export function rollSheetParts(
   const bonuses = parts.flatMap(({ formula, damageType }) =>
     formula.bonuses.map((value) => ({ value, damageType })),
   );
+  // A validated PF2e fortune or misfortune check keeps one of two d20s.
+  // Retain both rolls for review, applying the modifier only once.
+  const selected = keep ? (keep === "higher" ? Math.max : Math.min)(...dice.map((die) => die.result)) : undefined;
   const total =
-    dice.reduce((sum, die) => sum + die.result, 0) +
+    (selected ?? dice.reduce((sum, die) => sum + die.result, 0)) +
     bonuses.reduce((sum, bonus) => sum + bonus.value, 0);
   const breakdown = [
-    dice
-      .map((die) => `d${die.sides}: ${die.result}${suffix(die.damageType)}`)
-      .join(" + "),
+    keep
+      ? `2d20 (${dice.map((d) => d.result).join(", ")}), keep ${keep}: ${selected}`
+      : dice.map((die) => `d${die.sides}: ${die.result}${suffix(die.damageType)}`).join(" + "),
     bonuses
       .map((bonus) => `${signedModifier(bonus.value)}${suffix(bonus.damageType)}`)
       .join(" "),
@@ -165,7 +169,7 @@ export function rollSheetParts(
     formula: sheetFormulaText({
       dice: dice.map((die) => die.sides),
       bonuses: bonuses.map((bonus) => bonus.value),
-    }),
+    }).replace(/^2d20\b/, keep ? `2d20k${keep === "higher" ? "h" : "l"}1` : "2d20"),
     breakdown,
     total,
     details: {
