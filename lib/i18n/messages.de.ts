@@ -15,8 +15,6 @@ export const german: Record<string, string> = {
   "Pannelli laterali": "Seitenleisten",
   "Mostra o nascondi l’HUD": "HUD ein- oder ausblenden",
   "Classe armatura": "Rüstungsklasse",
-  "Apri la cronaca dei tiri": "Würfelprotokoll öffnen",
-  "Cronaca": "Chronik",
   "Carica": "Hochladen",
   "Crea": "Neu",
   "Nuova sezione": "Neuer Abschnitt",

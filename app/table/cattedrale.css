@@ -16,7 +16,6 @@
   --closed-dock: 32px;
   --hero: clamp(209px, 21.5vw, 350px);
   --arch: clamp(80px, 6.6vw, 108px);
-  --log: clamp(191px, 18.3vw, 292px);
   --die: clamp(88px, 7.52vw, 120px);
   --turn: clamp(45px, 4.05vw, 65px);
   --edge: clamp(14px, 1.64vw, 28px);
@@ -45,34 +44,18 @@
 .cattedrale .board-viewport {
   position: absolute;
   inset: 0;
+  background: #0b0913;
   isolation: isolate;
-  background: radial-gradient(ellipse at 50% 33%, #211828, #0a0812 85%);
 }
-.cattedrale .board-viewport:after {
-  z-index: 18;
+.cattedrale .vers-board {
   box-shadow: none;
-  background:
-    linear-gradient(
-      180deg,
-      #07060fee,
-      #08060fa6 5%,
-      #0b071423 12%,
-      transparent 21% 73%,
-      #0d091231 83%,
-      #0a081077 90%,
-      #09060fe9
-    ),
-    radial-gradient(ellipse at 50% 51%, transparent 42%, #05030a1c 56%, #0906109c 84%, #080611f1 99%),
-    linear-gradient(90deg, #080610bd, transparent 11% 89%, #08071376);
 }
 .cattedrale .board-grid {
   background-image:
     linear-gradient(#fbecde24 1px, transparent 1px), linear-gradient(90deg, #fbecde24 1px, transparent 1px);
-  mask-image: radial-gradient(ellipse, #000 22%, #0007 86%);
 }
 .cattedrale
   :where(
-    .v-history,
     .v-banner,
     .v-tools,
     .v-turns,
@@ -92,13 +75,13 @@
   pointer-events: none;
   overflow: visible;
 }
-.cattedrale :is(.v-history, .v-banner, .v-tools, .v-turns, .v-pages, .v-party) button {
+.cattedrale :is(.v-banner, .v-tools, .v-turns, .v-pages, .v-party) button {
   cursor: pointer;
   transition:
     color 0.15s,
     filter 0.2s;
 }
-.cattedrale :is(.v-history, .v-banner, .v-tools, .v-turns, .v-pages, .v-party) button:enabled:hover {
+.cattedrale :is(.v-banner, .v-tools, .v-turns, .v-pages, .v-party) button:enabled:hover {
   color: #ffe7b6;
   filter: brightness(1.13);
 }
@@ -769,57 +752,6 @@
 .cattedrale .board-stage .floating-toolbar .toolbar-tool .draw-tool-menu button i {
   justify-self: end;
 }
-.cattedrale .v-token-name {
-  position: absolute;
-  display: block;
-  top: calc(100% + 10px);
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 76px;
-  width: max-content;
-  max-width: 230px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  padding: 0 14px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    #0e0716d4 17%,
-    #0e0716ed 50%,
-    #0e0716d4 83%,
-    transparent
-  );
-  color: #fff3dc;
-  font: 400 16px/25px var(--title);
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  text-shadow:
-    0 1px 5px #0b0710,
-    0 1px 1px #0b0710;
-  pointer-events: none;
-}
-.cattedrale .board-token.selected .v-token-name {
-  color: #ffdc95;
-  top: calc(100% + 13px);
-  padding-inline: 19px;
-}
-.cattedrale .board-token.selected .v-token-name:before,
-.cattedrale .board-token.selected .v-token-name:after {
-  content: "";
-  position: absolute;
-  top: calc(50% - 2px);
-  left: 9px;
-  width: 5px;
-  height: 5px;
-  background: #ebc383;
-  transform: rotate(45deg);
-}
-.cattedrale .board-token.selected .v-token-name:after {
-  left: auto;
-  right: 9px;
-}
 .cattedrale .board-token {
   border-width: 3px;
   border-color: color-mix(in srgb, var(--token-color) 85%, #000);
@@ -1086,122 +1018,6 @@
   padding: 0 14px;
   top: -38px;
 }
-/* The personal result follows the real height of the last group roll. */
-.cattedrale .v-roll-stack {
-  --log-bottom: var(--edge);
-  position: absolute;
-  right: var(--edge);
-  bottom: var(--log-bottom);
-  left: var(--edge);
-  max-height: calc(var(--screen-h) - var(--open-top) - var(--log-bottom) - 8px);
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-end;
-  gap: 10px;
-  pointer-events: none;
-}
-.cattedrale .v-history {
-  --tint: color-mix(in srgb, var(--who, #d6ae88) 56%, #fff0de);
-  --roll-ink: var(--tint);
-  position: relative;
-  z-index: 15;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  pointer-events: auto;
-  container-type: inline-size;
-  width: var(--log);
-  background: none;
-  border: 0;
-  filter: drop-shadow(0 4px 7px #040108d9);
-  padding: 0;
-  isolation: isolate;
-}
-.cattedrale .v-chronicle-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  height: clamp(32px, 2.7vw, 43px);
-  background: none;
-  border: 0;
-  padding: 0;
-  color: #f8eadd;
-  font: 400 clamp(16px, 1.22vw, 20px) / 1 var(--cap);
-  letter-spacing: 0.065em;
-}
-.cattedrale .v-chronicle-head .v-icon {
-  color: #d3bbce;
-}
-.cattedrale .v-record {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  text-align: left;
-  width: 100%;
-  min-height: clamp(38px, 3.16vw, 50px);
-  gap: 9px;
-  padding-top: 5px;
-}
-.cattedrale .v-record:before {
-  content: "";
-  height: 1px;
-  left: -4px;
-  right: -4px;
-  top: 0;
-  position: absolute;
-  background: var(--fine);
-  opacity: 0.6;
-}
-.cattedrale .v-head {
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  overflow: hidden;
-  flex: none;
-  border: 1px solid var(--tint);
-  box-shadow:
-    0 0 0 2px #140b19,
-    0 0 0 3px #ad94a13d;
-  background: #150f1e;
-  color: var(--tint);
-  height: clamp(26px, 2vw, 32px);
-}
-.cattedrale .v-head img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  min-height: 0;
-}
-.cattedrale .v-meta {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 5px;
-}
-.cattedrale .v-meta span {
-  color: #f2e5df;
-  font: 400 clamp(14px, 1.03vw, 16.5px) / 1.18 var(--title);
-  overflow-wrap: anywhere;
-}
-.cattedrale .v-meta em {
-  font-style: normal;
-  color: var(--tint);
-}
-.cattedrale .v-meta small {
-  color: #cdbace;
-  font: 400 clamp(11px, 0.8vw, 13px) / 1.27 var(--font-geist-mono);
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-.cattedrale .v-record b {
-  font: 400 clamp(24px, 1.95vw, 31px) / 1 var(--title);
-  color: var(--tint);
-  padding-right: 2px;
-  font-size: clamp(24px, 1.83vw, 30px);
-}
 
 /* Macro docks. */
 .cattedrale .board-stage .macro-docks,
@@ -1214,7 +1030,7 @@
   top: auto;
   bottom: var(--edge);
   left: calc(var(--edge) + var(--hero) + var(--gap));
-  right: calc(var(--edge) + var(--log) + var(--gap));
+  right: var(--edge);
   max-width: none;
   min-width: 0;
   padding: 0;
@@ -1250,6 +1066,11 @@
   padding: 3px 12px 7px;
   grid-template-columns: max-content minmax(0, 1fr) max-content;
   overflow: visible;
+}
+/* Keep a single tray compact even with room for fourteen shortcuts per row. */
+.cattedrale:not(.v-compact) .board-stage .macro-docks .macro-dock:not(.quick-die-dock, .collapsed) {
+  max-width: clamp(420px, 46vw, 784px);
+  margin-inline: auto;
 }
 .cattedrale .board-stage .macro-docks .macro-dock:not(.quick-die-dock):before {
   content: "";
@@ -1754,7 +1575,7 @@
 .cattedrale .macro-docks .quick-die-menu {
   --extent: 246px;
   left: auto;
-  right: calc(var(--edge) + var(--log) + var(--gap));
+  right: var(--edge);
   bottom: calc(var(--edge) + max(var(--deck), var(--die)) + 11px);
 }
 .cattedrale .macro-docks .macro-action-menu.board {
@@ -1813,16 +1634,14 @@
 .cattedrale .v-categories .v-section-link:has(.editing) {
   min-width: 1px;
 }
-.cattedrale .v-roll-stack .macro-roll-result {
-  position: relative;
-  flex: none;
-  pointer-events: auto;
-  width: min(360px, 100%);
+/* Only the roller's temporary result sits above the controls. */
+.cattedrale .board-stage .macro-roll-result {
   z-index: 22;
-  right: auto;
-  bottom: auto;
+  width: min(360px, calc(100% - var(--edge) * 2));
+  right: var(--edge);
+  bottom: calc(var(--edge) + max(var(--deck), var(--die)) + 10px);
 }
-.cattedrale .v-roll-stack .macro-roll-content > span {
+.cattedrale .board-stage .macro-roll-content > span {
   white-space: normal;
   overflow: auto;
   overflow-wrap: anywhere;
@@ -1832,8 +1651,8 @@
   text-overflow: clip;
   text-wrap: pretty;
 }
-.cattedrale .v-roll-stack .macro-roll-content > small,
-.cattedrale .v-roll-stack .macro-roll-animation small {
+.cattedrale .board-stage .macro-roll-content > small,
+.cattedrale .board-stage .macro-roll-animation small {
   overflow-wrap: anywhere;
 }
 .cattedrale .board-stage .token-selection-summary {
@@ -2089,10 +1908,6 @@ body > .damage-type-options button small {
     min-width: 24px;
     padding: 0 3px;
   }
-  .cattedrale .v-chronicle-head {
-    font-size: 14px;
-    gap: 5px;
-  }
   .cattedrale .v-life {
     margin-right: 4px;
   }
@@ -2101,15 +1916,6 @@ body > .damage-type-options button small {
   }
 }
 @media (min-width: 960px) and (max-width: 1080px) {
-  .cattedrale .v-meta span {
-    font-size: 13px;
-  }
-  .cattedrale .v-meta small {
-    font-size: 10px;
-  }
-  .cattedrale .v-head {
-    display: none;
-  }
   .cattedrale .v-tools > button {
     min-width: 33px;
     padding: 0 2px;
@@ -2125,7 +1931,6 @@ body > .damage-type-options button small {
   --edge: clamp(9px, 1.3vw, 16px);
   --arch: 50px;
   --hero: 196px;
-  --log: 212px;
   --die: clamp(83px, 11vw, 105px);
 }
 .cattedrale.v-compact .board-stage .macro-docks,
@@ -2137,9 +1942,6 @@ body > .damage-type-options button small {
 }
 .cattedrale.v-compact .v-party {
   bottom: calc(var(--edge) + var(--deck) + 10px);
-}
-.cattedrale.v-compact .v-roll-stack {
-  --log-bottom: calc(var(--edge) + var(--deck) + 10px);
 }
 .cattedrale.v-compact .v-party .v-hero {
   height: 55px;
@@ -2168,11 +1970,6 @@ body > .damage-type-options button small {
   transform: translateY(-46%);
   width: 25px;
   right: 9px;
-}
-.cattedrale.v-compact .v-chronicle-head {
-  font-size: 14px;
-  height: 33px;
-  gap: 6px;
 }
 .cattedrale.v-compact .v-summon {
   top: -38px;
@@ -2384,14 +2181,8 @@ body > .damage-type-options button small {
   .cattedrale .scene-rail {
     left: var(--edge);
   }
-  .cattedrale .v-token-name {
-    font-size: 13px;
-  }
   .cattedrale.v-compact .v-party {
     bottom: calc(var(--edge) + var(--deck) + 8px);
-  }
-  .cattedrale.v-compact .v-roll-stack {
-    --log-bottom: calc(var(--edge) + var(--deck) + 8px);
   }
   .cattedrale.v-compact .v-party .v-hero {
     padding: 0 5px 0 0;
@@ -2406,12 +2197,6 @@ body > .damage-type-options button small {
   }
   .cattedrale.v-compact .v-armor {
     font-size: 10px;
-  }
-  .cattedrale.v-compact:not(.v-several) .v-history {
-    margin-right: calc(var(--die) + 8px);
-  }
-  .cattedrale.v-compact .v-history .v-chronicle-head {
-    height: 26px;
   }
   .cattedrale.v-compact .board-stage .macro-docks,
   .cattedrale.v-several .board-stage .macro-docks:has(> .macro-dock:nth-child(3)) {
@@ -2925,9 +2710,6 @@ body > .damage-type-options button small {
 .cattedrale .v-preference-links .v-icon {
   color: #d9b8c2;
 }
-.cattedrale .v-preference-links .v-open-side {
-  grid-column: 1 / -1;
-}
 /* Library tabs. */
 .cattedrale .v-pages {
   position: relative;
@@ -3173,141 +2955,17 @@ body > .damage-type-options button small {
 .cattedrale .board-stage .macro-docks .macro-dock:has(.v-add-list) {
   z-index: 6;
 }
-/* Roll history and character controls. */
-.cattedrale .v-history:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  border-image: var(--art-ledger) 74 fill / 24px / 1px stretch;
-}
-.cattedrale .v-history .v-latest {
-  display: flex;
-  flex-direction: column;
-  justify-content: safe center;
-  text-align: left;
-  width: 100%;
-  min-height: calc(var(--deck) * 0.86);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #b698a869 transparent;
-  min-width: 0;
-  padding: 7px clamp(13px, 1.19vw, 19px);
-  border: 0;
-  gap: 4px;
-  color: #f4e3df;
-  cursor: pointer;
-  background: transparent;
-}
-.cattedrale .v-latest .v-chronicle-head {
-  display: flex;
-  flex: none;
-  width: 100%;
-  height: 23px;
-  min-width: 0;
-  justify-content: flex-start;
-  gap: 8px;
-  font: 400 clamp(12px, 0.88vw, 14px) / 1.15 var(--cap);
-  letter-spacing: 0.087em;
-}
-.cattedrale .v-chronicle-head .v-icon:last-child {
-  margin-left: auto;
-}
-.cattedrale .v-latest:is(:hover, :focus-visible, [aria-expanded="true"]) .v-chronicle-head {
-  color: var(--bright);
-}
-.cattedrale .v-record .v-meta {
-  gap: 3px;
-}
-.cattedrale .v-record .v-meta span {
-  font-size: clamp(13.5px, 0.97vw, 15.5px);
-}
-.cattedrale .v-record .v-meta small {
-  font-size: clamp(11.5px, 0.8vw, 13px) !important;
-}
-.cattedrale .v-latest > code {
-  grid-column: 1 / -1;
-  flex: none;
-  width: 100%;
-  margin-block: 3px 1px;
-  font: 400 11px/1.35 var(--font-geist-mono);
-  font-variant-numeric: tabular-nums;
-  color: #e1d3df;
-  overflow-wrap: anywhere;
-}
-.cattedrale .v-latest .dice-roll-log-breakdown-lines {
-  row-gap: 0;
-}
-.cattedrale .v-latest .v-damage-row {
-  padding: 3px 0;
-}
-.cattedrale .v-latest .v-damage-type {
-  font-size: 13px;
-}
-.cattedrale .v-latest .v-damage-parts {
-  gap: 1px 5px;
-}
-.cattedrale .v-latest .v-damage-parts small {
-  font-size: 11px !important;
-  margin-right: 1px;
-}
-.cattedrale .v-latest .subtotal {
-  font-size: 12px;
-  min-width: 0;
-  white-space: nowrap;
-}
-/* A large pool reads more easily on a full line below its label and total. */
-.cattedrale .v-latest .v-damage-row:has(.v-damage-parts > :nth-child(4)) {
-  grid-template-columns: minmax(0, 1fr) auto;
-  padding: 1.5px 0;
-  line-height: 1.15;
-}
-.cattedrale .v-latest .v-damage-row:has(.v-damage-parts > :nth-child(4)) .v-damage-parts {
-  grid-area: 2 / 1 / 3 / -1;
-}
-/* Keep the labels and totals side by side in the narrowest cards. */
-@container (width < 222px) {
-  .cattedrale .v-latest .dice-roll-log-breakdown-lines {
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 3px;
-  }
-  .cattedrale .v-latest .v-damage-row {
-    padding: 2px 0;
-  }
-  .cattedrale .v-latest .v-damage-parts {
-    grid-area: 2 / 1 / 3 / -1;
-  }
-}
 .cattedrale .dice-roll-log-entry:first-child :is(.dice-roll-log-name, .dice-roll-log-actor) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.cattedrale .v-no-rolls {
-  font: 400 14px var(--title);
-  color: var(--v-dull);
-  margin: 5px 0 3px;
-}
 .cattedrale .board-stage .macro-docks .quick-die-dock:not(.collapsed) .macro-diamond.quick-die {
   top: -3%;
-}
-.cattedrale .board-token.selected:not(.dead) .v-token-name {
-  top: calc(100% + 15px);
 }
 .cattedrale .board-token.selected .v-token-hp {
   filter: drop-shadow(0 0 4px #f4cb9094);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cattedrale .v-preferences:not([hidden]),
-  .cattedrale .v-add-list,
-  .cattedrale .macro-editor,
-  .cattedrale .character-creator,
-  .cattedrale .quick-die-menu,
-  .cattedrale .macro-action-menu.board,
-  .cattedrale .v-record {
-    animation: v-appear 0.15s var(--v-ease);
-  }
   .cattedrale :is(.scene-rail, .detail-rail) .docked-rail-panel-body {
     animation: v-ink 0.16s var(--v-ease);
   }
@@ -3444,15 +3102,6 @@ body > .damage-type-options button small {
   .cattedrale .zoom-set strong {
     min-width: 43px;
   }
-  .cattedrale .v-latest .v-chronicle-head {
-    font-size: 12px;
-  }
-  .cattedrale .v-history .v-latest {
-    padding: 7px 13px;
-  }
-  .cattedrale .v-record {
-    gap: 7px;
-  }
   .cattedrale .v-party .v-hero {
     gap: 8px;
     height: 84px;
@@ -3518,54 +3167,6 @@ body > .damage-type-options button small {
   .cattedrale .v-library {
     top: 48px;
   }
-}
-.cattedrale.v-compact .v-history {
-  width: clamp(180px, 26vw, 245px);
-}
-.cattedrale.v-compact .v-history[data-detailed] {
-  width: min(250px, calc(100% - var(--hero) - var(--die) - 20px));
-}
-.cattedrale.v-compact .v-history .v-latest {
-  gap: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  grid-template-rows: 17px auto;
-  min-height: 55px;
-  align-content: safe center;
-  padding: 8px 14px;
-}
-.cattedrale.v-compact .v-latest .v-chronicle-head {
-  grid-area: 1/1;
-  gap: 6px;
-  height: 17px;
-  font-size: 11px;
-}
-.cattedrale.v-compact .v-latest .v-chronicle-head .v-icon {
-  height: 13px;
-  width: 13px;
-}
-.cattedrale.v-compact .v-latest .v-chronicle-head .v-icon:last-child {
-  display: none;
-}
-.cattedrale.v-compact .v-latest .v-record {
-  display: contents;
-}
-.cattedrale.v-compact .v-latest .v-record:before,
-.cattedrale.v-compact .v-latest .v-head {
-  display: none;
-}
-.cattedrale.v-compact .v-latest .v-meta {
-  grid-area: 2/1;
-  align-self: center;
-}
-.cattedrale.v-compact .v-latest .v-meta > span {
-  font-size: 13px;
-}
-.cattedrale.v-compact .v-latest .v-record b {
-  grid-area: 1/2/3/3;
-  align-self: center;
-  padding-left: 9px;
-  font-size: 24px;
 }
 .cattedrale.v-compact .board-stage .macro-docks .quick-die-dock .v-die-label {
   bottom: -2px;
@@ -3655,9 +3256,6 @@ body > .damage-type-options button small {
   .cattedrale .v-preference-links :is(.v-detail, .v-open-side) {
     display: flex;
   }
-  .cattedrale .v-record b {
-    color: color-mix(in srgb, var(--who) 56%, #fff0de);
-  }
 }
 @media (min-width: 590px) and (max-width: 756px) {
   .cattedrale .v-turns {
@@ -3709,19 +3307,6 @@ body > .damage-type-options button small {
     --die: 70px;
     --deck: 117px;
     --panel-x: min(360px, calc(100vw - 54px));
-  }
-  .cattedrale .board-viewport:after {
-    background:
-      linear-gradient(
-        180deg,
-        #07050ff7,
-        #08060fc4 10%,
-        #08060f7e 16%,
-        transparent 34% 64%,
-        #08060f7a 77%,
-        #08060ff0 92%
-      ),
-      radial-gradient(ellipse at 50% 43%, transparent 41%, #08060f91 86%);
   }
   .cattedrale .v-banner {
     max-width: calc(100vw - 132px);
@@ -3806,121 +3391,18 @@ body > .damage-type-options button small {
     width: 21px;
     right: 7px;
   }
-  .cattedrale.v-compact .v-history {
-    width: calc(100% - var(--hero) - var(--die) - 17px);
-    max-width: 184px;
-  }
-  .cattedrale.v-compact .v-history .v-latest {
-    padding: 7px 10px;
-    grid-template-rows: 15px auto;
-    min-height: 47px;
-  }
-  .cattedrale.v-compact .v-history .v-chronicle-head {
-    height: 15px;
-    font-size: 10px;
-    gap: 0;
-    letter-spacing: 0.04em;
-  }
-  .cattedrale.v-compact .v-latest .v-chronicle-head .v-icon {
-    display: none;
-  }
-  .cattedrale.v-compact .v-latest .v-meta > span {
-    font-size: 11.5px;
-  }
-  .cattedrale.v-compact .v-latest .v-meta {
-    grid-column: 1 / -1;
-  }
-  .cattedrale.v-compact .v-latest .v-record b {
-    grid-row: 1;
-    padding: 0 0 0 3px;
-    font-size: 19px;
-  }
-  .cattedrale.v-compact .v-history:before {
-    border-image-width: 12px;
-  }
-  .cattedrale.v-compact .v-latest .v-no-rolls {
-    font-size: 11px;
-  }
-  /* The turn order occupies a second row on phones. */
-  .cattedrale .table-topbar:has(.v-turns) ~ .board-stage .v-roll-stack {
-    --open-top: 137px;
-  }
-  /* Use the space above the die for multi-line rolls, clear of the map tools. */
-  .cattedrale.v-compact .v-roll-stack .v-history[data-detailed] {
-    max-width: none;
-    width: min(250px, calc(100% - 60px));
-    margin-bottom: calc(var(--die) + 8px);
-    margin-right: 0;
-  }
-  .cattedrale.v-compact .v-history[data-detailed] .v-latest {
-    padding: 7px 12px;
-    grid-template-rows: 18px auto;
-  }
-  .cattedrale.v-compact .v-history[data-detailed] .v-meta > span {
-    font-size: 13px;
-  }
-  .cattedrale.v-compact .v-latest .v-damage-row {
-    padding: 1.5px 0;
-  }
-  .cattedrale .v-roll-stack .macro-roll-result {
+  .cattedrale .board-stage .macro-roll-result {
     width: min(360px, calc(100% - 60px));
     min-height: 60px;
+    bottom: calc(var(--edge) + var(--deck) + var(--die) + 18px);
   }
-  .cattedrale .v-roll-stack .macro-roll-content {
+  .cattedrale .board-stage:not(:has(.macro-dock:not(.quick-die-dock))) .macro-roll-result {
+    bottom: calc(var(--edge) + var(--die) + 10px);
+  }
+  .cattedrale .board-stage .macro-roll-content {
     min-height: 60px;
     padding: 9px 36px 9px 12px;
     column-gap: 8px;
-  }
-  /* Once the complete roll is visible, the personal result can fit in the
-     empty slot below it. A different or still unsaved roll keeps its details. */
-  .cattedrale .v-history[data-detailed] + .macro-roll-result[data-current] {
-    position: absolute;
-    bottom: 0;
-    right: calc(var(--die) + 8px);
-    width: min(184px, calc(100% - var(--hero) - var(--die) - 17px));
-    min-height: 50px;
-  }
-  .cattedrale .v-history[data-detailed] + [data-current] > button {
-    top: 1px;
-    right: 1px;
-  }
-  .cattedrale .v-history[data-detailed] + [data-current] .macro-roll-animation {
-    min-height: 60px;
-    padding: 21px 0 2px;
-  }
-  .cattedrale .v-history[data-detailed] + [data-current] .macro-roll-animation > span {
-    gap: 4px;
-  }
-  .cattedrale .v-history[data-detailed] + [data-current] .macro-roll-animation i {
-    width: 20px;
-    height: 23px;
-  }
-  .cattedrale .v-history[data-detailed] + [data-current] .macro-roll-content {
-    display: flex;
-    flex-direction: column-reverse;
-    justify-content: center;
-    padding: 4px 5px 5px;
-    gap: 3px;
-    max-height: 70px;
-  }
-  .cattedrale .v-history[data-detailed] + [data-current] .macro-roll-content > strong {
-    align-self: stretch;
-    padding-right: 22px;
-    font-size: 22px;
-    text-align: center;
-  }
-  .cattedrale .v-history[data-detailed] + [data-current] .macro-roll-content > small {
-    align-self: stretch;
-    overflow: auto;
-    font: 400 12px/1.1 var(--title) !important;
-    text-align: center;
-  }
-  .cattedrale .v-history[data-detailed] + [data-current] :is(.macro-roll-content > span, .macro-roll-animation small) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
   .cattedrale.v-compact .board-stage .macro-docks .macro-dock:not(.quick-die-dock, .collapsed) {
     padding-inline: 8px;
@@ -4007,12 +3489,6 @@ body > .damage-type-options button small {
   .cattedrale .v-make {
     padding-left: 2px;
   }
-  .cattedrale .v-chronicle-head {
-    font-size: 9px;
-  }
-  .cattedrale.v-compact .v-history .v-latest {
-    padding: 7px 8px;
-  }
   .cattedrale .v-banner {
     max-width: calc(100vw - 113px);
   }
@@ -4046,12 +3522,6 @@ body > .damage-type-options button small {
 }
 .cattedrale .board-stage .macro-docks > .quick-die-dock:only-child {
   margin-left: auto;
-}
-.cattedrale .v-record:has(.v-meta) {
-  font-style: normal;
-}
-.cattedrale .v-history:has(.v-latest:focus-visible) {
-  outline-offset: 3px;
 }
 .cattedrale .v-role:focus-visible {
   outline-offset: 3px;
@@ -4120,8 +3590,7 @@ body > .damage-type-options button small {
     .toast
   ),
 .cattedrale[data-hud-hidden] .board-stage > :not(.board-viewport),
-.cattedrale[data-hud-hidden] .board-viewport:after,
-.cattedrale[data-hud-hidden] .board-token :is(.v-token-name, .v-token-hp, small, .board-token-resize-handle),
+.cattedrale[data-hud-hidden] .board-token :is(.v-token-hp, small, .board-token-resize-handle),
 .cattedrale[data-hud-hidden] .board-token.locked:after,
 .cattedrale[data-hud-hidden] :is(.board-scene-asset-delete, .board-scene-asset-resize) {
   display: none !important;
@@ -4309,14 +3778,6 @@ body > .damage-type-options button small {
 @media (max-width: 959px) {
   .cattedrale.v-compact .board-stage:not(:has(.macro-dock:not(.quick-die-dock))) .v-party {
     bottom: var(--edge);
-  }
-  .cattedrale.v-compact .board-stage:not(:has(.macro-dock:not(.quick-die-dock))) .v-roll-stack {
-    --log-bottom: var(--edge);
-  }
-}
-@media (min-width: 590px) and (max-width: 959px) {
-  .cattedrale.v-compact .board-stage:not(:has(.macro-dock:not(.quick-die-dock))) .v-history {
-    margin-right: calc(var(--die) + var(--gap));
   }
 }
 @media (max-width: 589px) {

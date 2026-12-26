@@ -15,8 +15,6 @@ export const french: Record<string, string> = {
   "Pannelli laterali": "Panneaux latéraux",
   "Mostra o nascondi l’HUD": "Afficher ou masquer l’interface",
   "Classe armatura": "Classe d’armure",
-  "Apri la cronaca dei tiri": "Afficher l’historique des jets",
-  "Cronaca": "Historique",
   "Carica": "Charger",
   "Crea": "Créer",
   "Nuova sezione": "Nouvelle section",
