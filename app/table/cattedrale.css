@@ -249,6 +249,26 @@
   max-width: 37.5vw;
   top: clamp(7px, 0.6vw, 10px);
 }
+/* Neither animation creates a hit target or contributes to the scrolling rail. */
+.cattedrale .v-turn-thread,
+.cattedrale .v-turn-seal {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+}
+.cattedrale .v-turn-thread {
+  inset: -20px;
+  width: calc(100% + 40px);
+  height: calc(100% + 40px);
+}
+.cattedrale .v-turn-seal {
+  /* Four token diameters including the 3px border on either side. */
+  width: calc(400% + 24px);
+  height: calc(400% + 24px);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
 .cattedrale .v-turns:before {
   content: "";
   position: absolute;

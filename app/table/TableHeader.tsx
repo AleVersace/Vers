@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@/lib/i18n/store";
 import { watchHeaderIdle, type TablePanelId } from "@/lib/vers/table-hud";
+import { animateTurn, isNewTurn, type TurnPosition } from "@/lib/vers/turn-transition";
 import type { InitiativeEntry, InitiativeState, Token } from "@/lib/vers/types";
 import { Portrait, TableIcon } from "./Ornaments";
 
@@ -10,6 +11,7 @@ interface TurnOrderProps {
   state: InitiativeState;
   dead: Set<string>;
   canAdvance: boolean;
+  hudHidden: boolean;
   onAdvance?: () => void;
   onSelect: (token: Token) => void;
   onOpen: () => void;
@@ -21,6 +23,7 @@ export function TurnOrder({
   state,
   dead,
   canAdvance,
+  hudHidden,
   onAdvance,
   onSelect,
   onOpen,
@@ -39,6 +42,16 @@ export function TurnOrder({
         card.left - bounds.left - (rail.clientWidth - card.width) / 2;
     }
   }, [activeIndex, currentId, entries.length]);
+
+  const previous = useRef<TurnPosition | null>(null);
+  const { scene_id: sceneId, round } = state;
+  useEffect(() => {
+    const from = previous.current;
+    const next = { scene_id: sceneId, round, current_entry_id: currentId };
+    previous.current = next;
+    if (hudHidden || !lineup.current || !from || !isNewTurn(from, next)) return;
+    return animateTurn(lineup.current, from, next);
+  }, [currentId, sceneId, round, hudHidden]);
 
   return (
     <nav className="v-turns" aria-label={t("Iniziativa")}>
@@ -65,6 +78,7 @@ export function TurnOrder({
               type="button"
               key={entry.id}
               className={`v-turn ${dead.has(entry.id) ? "fallen" : ""}`}
+              data-turn-entry={entry.id}
               aria-current={active}
               onClick={() => (token ? onSelect(token) : onOpen())}
               title={`${name} · ${t("Iniziativa")} ${entry.initiative ?? "—"}`}
@@ -107,6 +121,7 @@ export function TurnOrder({
           </svg>
         </button>
       )}
+      <canvas className="v-turn-thread" width={1} height={1} aria-hidden="true" />
     </nav>
   );
 }

@@ -30,6 +30,7 @@ import { CharacterCard, RollLogEntry, TokenHealthRing } from "./table/TableCards
 import { LibraryTabs, RailHeading } from "./table/TablePanels";
 import { MacroTray } from "./table/MacroTray";
 import { QuickDieCount } from "./table/QuickDieCount";
+import { turnActors } from "@/lib/vers/turn-transition";
 import { useTableHud } from "./table/useTableHud";
 import { useSheetVitals } from "./table/useSheetVitals";
 import { MAX_BOARD_ZOOM, MIN_BOARD_ZOOM, zoomBoardAt } from "@/lib/vers/board-zoom";
@@ -2275,6 +2276,10 @@ export function VersTable({
     initiativeState?.is_running && initiativeState.scene_id === activeScene?.id
       ? initiativeState
       : null;
+  const activeTurnTokens = useMemo(
+    () => turnActors(runningInitiative, initiative, revealedTokens),
+    [runningInitiative, initiative, revealedTokens],
+  );
   const sortedInitiative = useMemo(
     () =>
       initiative
@@ -8695,6 +8700,7 @@ export function VersTable({
               entries={displayedInitiative}
               tokens={revealedTokens}
               state={runningInitiative}
+              hudHidden={hudHidden}
               dead={deadInitiativeEntryIds}
               canAdvance={runnableInitiative.length > 0}
               onAdvance={hasMasterAccess ? advanceInitiative : undefined}
@@ -10047,6 +10053,9 @@ export function VersTable({
                       tabIndex={fogObscured ? -1 : 0}
                       aria-pressed={selectedTokenIds.includes(token.id)}
                     >
+                      {!hudHidden && activeTurnTokens.has(token.id) && (
+                        <canvas className="v-turn-seal" width={1} height={1} aria-hidden="true" />
+                      )}
                       <TokenHealthRing
                         token={token}
                         showStats={hasMasterAccess || token.owner_user_id === user.uid}
