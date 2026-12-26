@@ -258,6 +258,14 @@ export interface Drawing {
   visibility: "players" | "master";
 }
 
+/** Only shared PF2e vitals are projected onto the HUD. They never patch the token. */
+export interface SheetVitals {
+  hp_current: number;
+  hp_max: number;
+  temp_hp: number;
+  armor_class: number;
+}
+
 export interface InitiativeEntry {
   id: string;
   scene_id: string;

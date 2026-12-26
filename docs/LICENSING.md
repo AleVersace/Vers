@@ -20,6 +20,9 @@ accepted under 0BSD as described in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - Dependencies retain their own licenses and obligations, including any notice
   or source requirements. See [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt)
   and the notices shipped with the packages you distribute.
+- The table bundles Latin subsets of Cinzel and Spectral under the
+  [SIL Open Font License 1.1](../public/table/OFL.txt). Keep this notice with
+  the fonts when redistributing them.
 - The trailer soundtrack remains CC BY 4.0 and requires attribution. See the
   [trailer credits](TRAILER.md). Relicensing the application does not relicense
   third-party music or artwork.

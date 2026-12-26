@@ -1213,6 +1213,8 @@ textarea:focus-visible {
 
 .quick-die-count-control {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 6px;
 }
 
@@ -1223,12 +1225,12 @@ textarea:focus-visible {
 
 .quick-die-count-control > div {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 34px;
-  gap: 5px;
+  grid-template-columns: 32px 42px 32px;
+  gap: 3px;
 }
 
 .quick-die-count-control button,
-.quick-die-count-control select {
+.quick-die-count-control input {
   min-width: 0;
   min-height: 34px;
   padding: 5px;
@@ -1310,7 +1312,7 @@ textarea:focus-visible {
   text-align: right;
 }
 
-.quick-die-menu input {
+.quick-die-menu form input {
   width: 100%;
   min-width: 0;
   min-height: 38px;
@@ -4292,25 +4294,41 @@ textarea:focus-visible {
 
 .dice-roll-log-breakdown-lines {
   display: grid;
-  gap: 2px;
-}
-
-.dice-roll-log-breakdown-lines > span {
-  display: block;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr) auto;
+  gap: 2px 6px;
 }
 
 .dice-roll-log-breakdown-lines > .dice-roll-comparison {
+  grid-column: 1 / -1;
   margin-bottom: 4px;
   color: #ff9ba5;
   font-weight: 700;
 }
 
-.dice-roll-log-breakdown-lines > span.subtotal {
-  margin-bottom: 3px;
-  padding-top: 2px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.14);
-  color: #d9b075;
-  font-weight: 750;
+.v-damage-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  column-gap: 6px;
+  padding: 5px 0 3px;
+  border-top: 1px solid var(--line);
+}
+
+.v-damage-parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 9px;
+}
+
+.v-damage-parts > span {
+  max-width: 100%;
+}
+
+.v-damage-row .subtotal {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .dice-roll-log-empty {

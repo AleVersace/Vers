@@ -101,6 +101,8 @@ test("only the server's secret key can configure or use connected sheet apps", a
         `select public.sheet_link_options('${id(99)}','master@example.test')`,
         `select * from public.record_sheet_roll('${id(99)}','master@example.test','${CAMPAIGN}','${MASTER_HERO}','x','d20','d20: 1',1,'{"dice":[],"bonuses":[]}')`,
         "select * from vers_private.sheet_apps",
+        "select * from vers_private.sheet_vitals",
+        "select public.write_sheet_vitals(null,null,null,null,null,'share',5,10,0,15)",
       ]) {
         await assert.rejects(db.query(sql), /permission denied/, sql);
       }
@@ -225,4 +227,64 @@ test("an email shared by two Vers accounts is refused rather than guessed", asyn
       ('twin-a','twin@example.test','Twin A'),('twin-b','Twin@Example.test','Twin B');
   `);
   await assert.rejects(linkOptions("twin@example.test"), /sheet_account_ambiguous/);
+});
+
+const share = (operation, { email = "player@example.test", campaign = CAMPAIGN, character = HERO,
+  shareId = id(101), hp = 21 } = {}) => service(
+    "select public.write_sheet_vitals($1,$2,$3,$4,$5,$6,$7,32,4,19)",
+    [appId, email, campaign, character, shareId, operation, hp],
+  );
+const readVitals = (user, token = id(10)) => asUser(db, claims(user), async () =>
+  (await db.query("select public.token_sheet_vitals($1) as vitals", [token])).rows[0].vitals,
+);
+
+test("the owner explicitly shares PF2e vitals with their GM without writing token stats or a roll", async () => {
+  const counts = () => db.query(`select
+    (select count(*) from public.dice_roll_log) as rolls,
+    (select jsonb_agg(t) from public.token_stats t) as stats,
+    (select jsonb_agg(c) from public.character_stats c) as templates`);
+  const original = (await counts()).rows;
+  assert.deepEqual(await readVitals("player"), {});
+  await assert.rejects(share("sync"), /sheet_share_inactive/);
+  await assert.rejects(share("share", { email: "master@example.test" }), /sheet_character_not_allowed/);
+  await assert.rejects(share("share", { campaign: OTHER_CAMPAIGN }), /sheet_not_member/);
+  await assert.rejects(share("share", { character: GOBLIN }), /sheet_character_not_allowed/);
+  await assert.rejects(share("share", { hp: 33 }), /check constraint/);
+  await share("share");
+  const expected = { hp_current: 21, hp_max: 32, temp_hp: 4, armor_class: 19 };
+  assert.deepEqual(await readVitals("player"), expected);
+  assert.deepEqual(await readVitals("master"), expected);
+  assert.equal(await readVitals("outsider"), null);
+  assert.equal(await readVitals("master", id(999)), null);
+  await share("sync", { hp: 0 });
+  assert.deepEqual(await readVitals("master"), { ...expected, hp_current: 0 });
+  await share("revoke");
+  assert.deepEqual(await readVitals("master"), {});
+  await assert.rejects(share("sync"), /sheet_share_inactive/);
+  assert.deepEqual((await counts()).rows, original);
+});
+
+test("a stale PF2e link can neither change nor revoke a new share and invitations are rechecked", async () => {
+  const replacement = { shareId: id(102), hp: 22 };
+  await share("share");
+  await share("share", replacement);
+  await share("revoke");
+  await assert.rejects(share("sync"), /sheet_share_inactive/);
+  assert.equal((await readVitals("master")).hp_current, 22);
+  await service("select public.set_sheet_app_enabled($1,false)", [APP]);
+  try {
+    assert.equal(await readVitals("master"), null);
+    await assert.rejects(share("sync", replacement), /sheet_app_disabled/);
+  } finally {
+    await service("select public.set_sheet_app_enabled($1,true)", [APP]);
+  }
+  await db.exec("update public.campaign_access_grants set enabled=false where email='player@example.test'");
+  try {
+    assert.deepEqual(await readVitals("master"), {});
+    await assert.rejects(share("sync", replacement), /sheet_not_member/);
+    await share("revoke", replacement);
+  } finally {
+    await db.exec("update public.campaign_access_grants set enabled=true where email='player@example.test'");
+  }
+  assert.deepEqual(await readVitals("player"), {});
 });

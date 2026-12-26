@@ -7,6 +7,7 @@ test("builds the Vers authenticated virtual tabletop", async () => {
     page,
     app,
     table,
+    tableCards,
     supabaseClient,
     realtimeUtility,
     layout,
@@ -52,6 +53,7 @@ test("builds the Vers authenticated virtual tabletop", async () => {
       readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
       readFile(new URL("../app/VersApp.tsx", import.meta.url), "utf8"),
       readFile(new URL("../app/VersTable.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../app/table/TableCards.tsx", import.meta.url), "utf8"),
       readFile(new URL("../lib/supabase/client.ts", import.meta.url), "utf8"),
       readFile(new URL("../lib/vers/realtime.ts", import.meta.url), "utf8"),
       readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
@@ -467,12 +469,13 @@ test("builds the Vers authenticated virtual tabletop", async () => {
   assert.match(table, /entry\.roller_name/);
   assert.doesNotMatch(table, /"Macro roll"/);
   assert.match(table, /without-actor/);
-  assert.match(table, /dice-roll-log-breakdown-lines/);
+  assert.match(table, /<RollBreakdown entry=\{entry\}/);
+  assert.match(tableCards, /dice-roll-log-breakdown-lines/);
   assert.match(table, /className="dice-roll-log-name"/);
   assert.match(table, /className="dice-roll-log-actor"/);
   assert.match(table, /<output>\{entry\.total\}<\/output>/);
-  assert.match(table, /<code>\{localizeRollBreakdown\(entry\.breakdown, getLanguage\(\)\)\}<\/code>/);
-  assert.match(table, /damageRollBreakdownLines/);
+  assert.match(tableCards, /<code>\{localizeRollBreakdown\(entry\.breakdown, getLanguage\(\)\)\}<\/code>/);
+  assert.match(tableCards, /damageRollBreakdownLines/);
   assert.match(table, /gridSquaresBetween/);
   assert.doesNotMatch(table, /rollTimeFormatter/);
   assert.doesNotMatch(table, /dice-roll-log-roller/);
@@ -774,12 +777,14 @@ test("builds the Vers authenticated virtual tabletop", async () => {
   assert.match(interfaceStyles, /\.initiative-order-controls/);
   assert.match(interfaceStyles, /\.initiative-entry\.skipped/);
   assert.match(interfaceStyles, /\.initiative-group-member\.dead/);
-  assert.match(interfaceStyles, /grid-auto-flow: column/);
-  assert.match(interfaceStyles, /--macro-row-count/);
-  assert.match(table, /Math\.ceil\(\s*uncategorized\.length \/ 2/);
-  assert.match(table, /Math\.ceil\(\s*sectionMacros\.length \/ 2/);
-  assert.match(table, /uncategorized\.length > 0 &&/);
-  assert.match(table, /macro-category-divider board uncategorized/);
+  const hud = await readFile(new URL("../app/table/cattedrale.css", import.meta.url), "utf8");
+  assert.match(layout, /import "\.\/table\/cattedrale\.css"/);
+  assert.match(table, /<MacroTray\s[^>]*uncategorized=\{uncategorized\}\s+sections=\{sections\}/);
+  assert.match(table, /<b>\{macroAbbreviation\(macro.name\)\}<\/b>/);
+  assert.match(hud, /grid-template-columns:\s*repeat\(\s*auto-fill,\s*minmax\(max\(40px,\s*calc\(100%\s*\/\s*14/);
+  assert.match(hud, /--key-height:\s*calc\(\(var\(--deck\)[^;]+\/\s*2\)/);
+  assert.match(hud, /grid-auto-rows:\s*var\(--key-height\)/);
+  assert.match(hud, /\.v-tray-rows\s*\{[^}]*overflow:\s*hidden auto/);
   assert.doesNotMatch(table, /macroRowsForViewport/);
   assert.match(interfaceStyles, /grid-template-rows: minmax\(0, 1fr\) 38px/);
   assert.match(interfaceStyles, /"top top top top top" 52px/);
