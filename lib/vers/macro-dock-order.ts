@@ -8,28 +8,16 @@ export function readMacroDockOrder(layout: unknown): string[] {
     typeof layout === "object" && layout !== null && "macroDockOrder" in layout
       ? layout.macroDockOrder
       : null;
-  const order = Array.isArray(stored)
-    ? [...new Set(stored.filter((id): id is string =>
-        typeof id === "string" &&
-        (id === QUICK_DIE_DOCK_ID || /^character:\S+$/.test(id)),
-      ))]
+  const characters = Array.isArray(stored)
+    ? stored.filter((id): id is string => typeof id === "string" && /^character:\S+$/.test(id))
     : [];
-  return order.includes(QUICK_DIE_DOCK_ID)
-    ? order
-    : [QUICK_DIE_DOCK_ID, ...order];
+  return mergeMacroDockOrder([], characters);
 }
 
-// Keep closed panels in place. A trailing die is an anchor, so new trays
-// join the row before it. A die deliberately placed first or between trays
-// stays where the user put it.
+// Older profiles could place the die among the characters. Keep their relative
+// order (including closed trays), but always reserve the first slot for the die.
 export function mergeMacroDockOrder(order: string[], visibleIds: string[]) {
-  const known = new Set(order);
-  const added = [...new Set(visibleIds)].filter((id) => !known.has(id));
-  if (!added.length) return order;
-  if (order.at(-1) === QUICK_DIE_DOCK_ID) {
-    return [...order.slice(0, -1), ...added, QUICK_DIE_DOCK_ID];
-  }
-  return [...order, ...added];
+  return [...new Set([QUICK_DIE_DOCK_ID, ...order, ...visibleIds])];
 }
 
 export function moveMacroDock(
@@ -39,6 +27,8 @@ export function moveMacroDock(
   placement: "before" | "after",
 ): string[] {
   if (
+    sourceId === QUICK_DIE_DOCK_ID ||
+    targetId === QUICK_DIE_DOCK_ID ||
     sourceId === targetId ||
     !order.includes(sourceId) ||
     !order.includes(targetId)

@@ -54,14 +54,24 @@ make playing faster and easier, not to cover every possible rule or setting.
   The top bar fades after three seconds away from the top edge. Move the
   pointer back to the edge to reveal it. Touch controls stay visible.
   Press **H** to hide the HUD and press it again to restore the same view.
+- **Personal HUD.** Open **GM** or **Player → HUD appearance** to preview
+  twelve finishes on the table. **Save appearance** stores your choice
+  on your profile. **Esc** restores the previous finish. The campaign list,
+  loading screens and turn effects use your profile colors. Before you sign
+  in, Vers uses the last confirmed finish on this browser. It remembers
+  only the finish ID for that screen and defaults to Cathedral.
 - **Controls that stay close to play:** token details remain selected while you
   use map tools. Drag a panel by its title or grip to float it over the map
   or dock it in an open sidebar. Press **Esc** to cancel a drag. You can also
-  resize panels and drag macro docks to reorder them.
+  resize panels and drag character macro docks to reorder them. The quick
+  die stays beside the focused character. On narrow screens the macro
+  docks move to the row above.
 - **A shared table, separate views:** live player scenes, a master view, reusable
   characters and NPCs, and initiative tools for encounters.
   Choose **Master → Initiative → Start combat** to show the turn order
-  above the map. **Reset** hides it again.
+  above the map. **Next turn** briefly traces the change across portraits
+  and highlights the next visible tokens. You can advance again immediately.
+  The animation respects reduced motion. **Reset** hides the turn order.
 - **Optional [connected sheets](docs/SHEET-APPS.md)** can send rolls to the
   campaign. With the player's consent, PF2e sheets can also fill in missing
   HP and AC on the portrait. Values set on the token take priority.

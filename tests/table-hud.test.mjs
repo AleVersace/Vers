@@ -5,6 +5,11 @@ import test from "node:test";
 import { createElement as element } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import {
+  DEFAULT_HUD_THEME, HUD_THEMES, HUD_THEME_IDS, paletteChannels,
+  readHudTheme, readLoginTheme, rememberLoginTheme,
+} from "../lib/vers/hud-themes.ts";
+import { catalogs } from "../lib/i18n/translate.ts";
 import { isHudShortcut, isLibraryPanel, macroAbbreviation, visibleRails, watchHeaderIdle } from "../lib/vers/table-hud.ts";
 
 test("the header fades away from the top edge, ignores mouse motion on the map and stays on for touch", () => {
@@ -136,6 +141,8 @@ function component(name) {
   const exports = {};
   new Function("require", "exports", compiled)((id) => {
     if (id === "./Ornaments" || id === "./table/Ornaments") return ornaments;
+    if (id === "./table/HudThemes") return themes;
+    if (id === "./LanguageToggle" || id === "./SourceLink") return component(`../${id.slice(2)}`);
     if (id.startsWith("@/lib/")) return require(`../${id.slice(2)}.ts`);
     return require(id);
   }, exports);
@@ -147,14 +154,130 @@ const { TokenHealthRing, CharacterCard, RollLogEntry } = component("TableCards")
 const { QuickDieCount } = component("QuickDieCount");
 const { TurnOrder, TableHeader } = component("TableHeader");
 const { MacroDockRow } = component("../MacroDockRow");
+const themes = component("HudThemes");
+const { HudMetal, HudThemeButton, HudThemePicker, hudPaint } = themes;
+const { GateShell, GateProgress } = component("../Gate");
 
-test("the quick die stays outside the scrolling trays, including custom positions", () => {
+test("legacy layouts and unrecognized HUD finishes keep the unfiltered original", () => {
+  for (const layout of [undefined, null, [], {}, { version: 4, panels: {} }, "grove",
+    ...["constructor", "__proto__", "url(#other)", "obsolete", 1, {}, ["blood"]].map(hudTheme => ({ hudTheme }))]) {
+    assert.equal(readHudTheme(layout), "cathedral");
+  }
+  assert.equal(renderToStaticMarkup(element(HudMetal, { theme: DEFAULT_HUD_THEME })), "");
+  const pending = renderToStaticMarkup(element(HudThemeButton, { theme: null }));
+  assert.match(pending, /disabled=""/);
+});
+
+test("the login screen remembers only a recognized finish and works without storage", (context) => {
+  const original = globalThis.window;
+  context.after(() => {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  });
+  const saved = new Map();
+  globalThis.window = {
+    localStorage: {
+      getItem: key => saved.get(key) ?? null,
+      setItem: (key, value) => saved.set(key, value),
+    },
+  };
+  assert.equal(readLoginTheme(), DEFAULT_HUD_THEME);
+  for (const id of HUD_THEME_IDS) {
+    rememberLoginTheme(id);
+    assert.deepEqual([...saved], [["vers:login-theme", id]]);
+    assert.equal(readLoginTheme(), id);
+  }
+  for (const value of ["", "constructor", "url(#other)", '{"hudTheme":"grove"}']) {
+    saved.set("vers:login-theme", value);
+    assert.equal(readLoginTheme(), DEFAULT_HUD_THEME);
+  }
+  globalThis.window = { get localStorage() { throw new Error("storage blocked"); } };
+  assert.doesNotThrow(() => rememberLoginTheme("grove"));
+  assert.equal(readLoginTheme(), DEFAULT_HUD_THEME);
+});
+
+test("the entrance renders a neutral first load and the table's exact palette on every themed gate", () => {
+  const render = theme => renderToStaticMarkup(
+    element(GateShell, { theme }, element(GateProgress, { title: "Preparo la scena…" })),
+  );
+  const initial = render(null);
+  assert.match(initial, /data-starting=""/);
+  assert.match(initial, /role="status"/);
+  assert.match(initial, /class="gate-seal"/);
+  assert.match(initial, /class="language-toggle"/);
+  assert.doesNotMatch(initial, /data-hud-theme|vers-metal-/);
+  for (const id of HUD_THEME_IDS) {
+    const markup = render(id);
+    assert.doesNotMatch(markup, /data-starting/);
+    assert.ok(markup.includes(`data-finish="${HUD_THEMES[id].finish}"`));
+    for (const color of HUD_THEMES[id].palette) assert.ok(markup.includes(color), id);
+    if (id === DEFAULT_HUD_THEME) {
+      assert.doesNotMatch(markup, /data-hud-theme|vers-metal-/);
+    } else {
+      assert.ok(markup.includes(`data-hud-theme="${id}"`));
+      assert.ok(markup.includes(renderToStaticMarkup(element(HudMetal, { theme: id }))));
+      assert.equal(markup.match(/<filter /g)?.length, 1);
+    }
+  }
+});
+
+test("each HUD finish has a localized name, a unique emblem and legible enamel and metal colors", () => {
+  const luminance = hex => {
+    const [r, g, b] = hex.slice(1).match(/../g).map(pair => {
+      const channel = parseInt(pair, 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  assert.ok(HUD_THEME_IDS.length >= 12);
+  assert.equal(new Set(HUD_THEME_IDS.map(id => HUD_THEMES[id].emblem)).size, HUD_THEME_IDS.length);
+  for (const id of HUD_THEME_IDS) {
+    const { name, palette } = HUD_THEMES[id];
+    for (const entries of Object.values(catalogs)) assert.ok(entries[name]?.trim(), name);
+    assert.equal(readHudTheme({ version: 4, hudTheme: id }), id);
+    const paint = hudPaint(id);
+    for (const color of palette) assert.match(color, /^#[0-9a-f]{6}$/i);
+    for (const [light, dark] of [["metal", "base"], ["light", "raised"], ["pearl", "raised"]]) {
+      const contrast = (luminance(paint["--hud-" + light]) + 0.05) / (luminance(paint["--hud-" + dark]) + 0.05);
+      assert.ok(contrast >= 4.5, `${name} ${light} on ${dark} (${contrast})`);
+    }
+    const channels = paletteChannels(palette);
+    assert.equal(channels.length, 3);
+    for (const table of channels) {
+      const curve = table.split(" ").map(Number);
+      assert.equal(curve.length, 9);
+      assert.ok(curve.every(value => value >= 0 && value <= 1));
+    }
+    if (id === DEFAULT_HUD_THEME) continue;
+    const markup = renderToStaticMarkup(element(HudMetal, { theme: id }));
+    assert.ok(markup.includes(`<filter id="vers-metal-${id}"`));
+    assert.equal(paint["--hud-finish"], `url("#vers-metal-${id}")`);
+    assert.equal(markup.match(/tableValues=/g)?.length, 3);
+  }
+});
+
+test("the HUD picker selects exactly the preview, and only enables saving when it changes", () => {
+  const render = preview => renderToStaticMarkup(element(HudThemePicker, { saved: "abyss", preview }));
+  const original = render("abyss");
+  assert.match(original, /role="dialog" aria-labelledby="hud-appearance-title"/);
+  assert.match(original, /role="radiogroup"/);
+  assert.equal(original.match(/type="radio"/g)?.length, HUD_THEME_IDS.length);
+  assert.match(original, /disabled="">Salva aspetto/);
+  for (const preview of ["cathedral", "obsidian", "grove"]) {
+    const changed = render(preview);
+    assert.doesNotMatch(changed, /disabled=""/);
+    assert.equal(changed.match(/checked=""/g)?.length, 1);
+    assert.ok(changed.match(/<input [^>]+checked=""[^>]*>/)?.[0].includes(`value="${preview}"`));
+  }
+});
+
+test("the quick die always precedes one scrolling lane, even with legacy positions", () => {
   const die = "quick-die";
   const a = "character:a";
   const b = "character:b";
-  const row = (order, visible, compact = false) => {
+  const row = (order, visible) => {
     const markup = renderToStaticMarkup(element(MacroDockRow, {
-      order, compact, dockRef: { current: null },
+      order, dockRef: { current: null },
     }, [die, ...visible].map((id) =>
       element("aside", { key: id, "data-macro-dock-id": id }, id === die ? "D" : id.slice(-1)),
     )));
@@ -162,12 +285,12 @@ test("the quick die stays outside the scrolling trays, including custom position
       .replace(/<div class="macro-dock-track">(.*?)<\/div>/g, "[$1]")
       .replace(/<[^>]+>/g, "");
   };
-  assert.equal(row([die], []), "[]D");
-  assert.equal(row([die], [a, b]), "[ab]D");
+  assert.equal(row([die], []), "D[]");
+  assert.equal(row([die], [a, b]), "D[ab]");
   assert.equal(row([die, b, a], [a, b]), "D[ba]");
-  assert.equal(row([a, die, b], [a, b]), "[a]D[b]");
-  assert.equal(row([a, die, b], [b]), "[]D[b]");
-  assert.equal(row([a, die, b], [b, a], true), "[ab]D");
+  assert.equal(row([a, die, b], [a, b]), "D[ab]");
+  assert.equal(row([a, die, b], [b]), "D[b]");
+  assert.equal(row([a, b, die], [b, a]), "D[ab]");
 });
 
 test("the number of dice is directly editable between bounded step buttons", () => {

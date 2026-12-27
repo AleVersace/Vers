@@ -46,8 +46,8 @@ test('every UI translation key has complete EN/FR/DE copy and keeps all interpol
     }
   }
   for (const file of [
-    'VersApp', 'VersTable', 'MacroDockRow', 'MacroRollModeControls', 'SourceLink', 'LanguageToggle',
-    'table/MacroTray', 'table/TableCards', 'table/TableHeader', 'table/TablePanels',
+    'VersApp', 'Gate', 'VersTable', 'MacroDockRow', 'MacroRollModeControls', 'SourceLink', 'LanguageToggle',
+    'table/HudThemes', 'table/MacroTray', 'table/TableCards', 'table/TableHeader', 'table/TablePanels',
   ]) {
     const source = readFileSync(new URL(`../app/${file}.tsx`, import.meta.url), 'utf8');
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

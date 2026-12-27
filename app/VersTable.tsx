@@ -1,6 +1,7 @@
 "use client";
 
 import { LanguageToggle, useLanguage } from "./LanguageToggle";
+import { GateProgress, GateShell } from "./Gate";
 import { localizeRollBreakdown } from "@/lib/i18n/rolls";
 
 import { t, errorText, uiLocale, getLanguage } from "@/lib/i18n/store";
@@ -30,6 +31,9 @@ import { CharacterCard, RollLogEntry, TokenHealthRing } from "./table/TableCards
 import { LibraryTabs, RailHeading } from "./table/TablePanels";
 import { MacroTray } from "./table/MacroTray";
 import { QuickDieCount } from "./table/QuickDieCount";
+import { HudMetal, HudThemeButton, HudThemePicker, hudPaint } from "./table/HudThemes";
+import { DEFAULT_HUD_THEME, HUD_THEMES, readHudTheme, type HudThemeId } from "@/lib/vers/hud-themes";
+import { turnActors } from "@/lib/vers/turn-transition";
 import { useTableHud } from "./table/useTableHud";
 import { useSheetVitals } from "./table/useSheetVitals";
 import { MAX_BOARD_ZOOM, MIN_BOARD_ZOOM, zoomBoardAt } from "@/lib/vers/board-zoom";
@@ -115,6 +119,8 @@ import type {
 
 interface VersTableProps {
   initialChoice: CampaignChoice;
+  initialHudTheme?: HudThemeId;
+  onHudThemeConfirmed?: (uid: string, theme: HudThemeId) => void;
   user: User;
   onBack: () => void;
   onLogout: () => void;
@@ -1676,6 +1682,8 @@ const rollDie = (sides: number) => {
 
 export function VersTable({
   initialChoice,
+  initialHudTheme = DEFAULT_HUD_THEME,
+  onHudThemeConfirmed,
   user,
   onBack,
   onLogout,
@@ -1769,6 +1777,9 @@ export function VersTable({
   const [quickDieMode, setQuickDieMode] = useState<MacroRollMode>("normal");
   const quickDieFormula = quickDiceFormula(quickDieSides, quickDieCount);
   const [quickDieCollapsed, setQuickDieCollapsed] = useState(false);
+  const quickDieToggleLabel = quickDieCollapsed
+    ? t("Espandi {p0}", { p0: t("Dado rapido") })
+    : t("Comprimi {p0}", { p0: t("Dado rapido") });
   const [quickDiePickerOpen, setQuickDiePickerOpen] = useState(false);
   const [macroDockOrder, setMacroDockOrder] = useState<string[]>([QUICK_DIE_DOCK_ID]);
   const [{ zoom, pan }, setViewport] = useState({
@@ -1795,6 +1806,9 @@ export function VersTable({
     null,
   );
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [hudTheme, setHudTheme] = useState<HudThemeId | null>(null);
+  const [themePreview, setThemePreview] = useState<HudThemeId | null>(null);
+  const activeTheme = themePreview ?? hudTheme ?? initialHudTheme;
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileFirstName, setProfileFirstName] = useState("");
   const [profileLastName, setProfileLastName] = useState("");
@@ -1932,6 +1946,10 @@ export function VersTable({
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const macroDockRef = useRef<HTMLDivElement | null>(null);
   const macroDockOrderRef = useRef(macroDockOrder);
+  // A transient preview must never enter a concurrent panel-layout save.
+  const hudThemeRef = useRef(hudTheme);
+  const savedThemeRef = useRef(hudTheme);
+  const profileDraftDirtyRef = useRef(false);
   const quickDieDockRef = useRef<HTMLElement | null>(null);
   const tokenMacroRef = useRef<HTMLElement | null>(null);
   const mapInputRef = useRef<HTMLInputElement | null>(null);
@@ -2275,6 +2293,10 @@ export function VersTable({
     initiativeState?.is_running && initiativeState.scene_id === activeScene?.id
       ? initiativeState
       : null;
+  const activeTurnTokens = useMemo(
+    () => turnActors(runningInitiative, initiative, revealedTokens),
+    [runningInitiative, initiative, revealedTokens],
+  );
   const sortedInitiative = useMemo(
     () =>
       initiative
@@ -2498,7 +2520,8 @@ export function VersTable({
   }, []);
 
   const flushFloatingPanelLayouts = useCallback(async () => {
-    if (floatingLayoutSaveInFlightRef.current) {
+    // A slow first profile read must not replace the user's theme with the default.
+    if (!hudThemeRef.current || floatingLayoutSaveInFlightRef.current) {
       floatingLayoutSavePendingRef.current = true;
       return;
     }
@@ -2508,7 +2531,8 @@ export function VersTable({
       do {
         floatingLayoutSavePendingRef.current = false;
         const panels = floatingPanelLayoutsRef.current;
-        const result = await supabase
+        const theme = hudThemeRef.current;
+        const saved = await supabase
           .from("app_users")
           .update({
             table_layout: {
@@ -2516,23 +2540,33 @@ export function VersTable({
               panels,
               docking: panelDockPlacementsRef.current,
               macroDockOrder: macroDockOrderRef.current,
+              hudTheme: theme,
               leftRailCollapsed: leftCollapsedRef.current,
               rightRailCollapsed: rightCollapsedRef.current,
             },
           })
-          .eq("firebase_uid", user.uid);
-        if (result.error) {
-          setError(
-            "Layout aggiornato sullo schermo, ma non salvato sul profilo.",
-          );
-          floatingLayoutSavePendingRef.current = false;
+          .eq("firebase_uid", user.uid)
+          .select("firebase_uid")
+          .single()
+          .then(({ error }) => !error, () => false);
+        if (!saved) {
+          if (floatingLayoutSavePendingRef.current) continue;
+          if (theme !== savedThemeRef.current) {
+            hudThemeRef.current = savedThemeRef.current;
+            setHudTheme(savedThemeRef.current);
+            setError("Aspetto non salvato. Riprova.");
+          } else {
+            setError("Layout aggiornato sullo schermo, ma non salvato sul profilo.");
+          }
           break;
         }
+        if (savedThemeRef.current !== theme) onHudThemeConfirmed?.(user.uid, theme);
+        savedThemeRef.current = theme;
       } while (floatingLayoutSavePendingRef.current);
     } finally {
       floatingLayoutSaveInFlightRef.current = false;
     }
-  }, [supabase, user.uid]);
+  }, [onHudThemeConfirmed, supabase, user.uid]);
 
   const saveFloatingPanelLayouts = useCallback(() => {
     if (floatingLayoutSaveTimerRef.current !== null) {
@@ -2543,6 +2577,20 @@ export function VersTable({
       void flushFloatingPanelLayouts();
     }, 450);
   }, [flushFloatingPanelLayouts]);
+
+  const openHudThemes = () => setThemePreview(hudTheme);
+  const cancelHudPreview = useCallback(() => setThemePreview(null), []);
+  const applyHudTheme = () => {
+    if (!themePreview || !hudTheme) return;
+    hudThemeRef.current = themePreview;
+    setHudTheme(themePreview);
+    setThemePreview(null);
+    if (floatingLayoutSaveTimerRef.current !== null) {
+      window.clearTimeout(floatingLayoutSaveTimerRef.current);
+      floatingLayoutSaveTimerRef.current = null;
+    }
+    void flushFloatingPanelLayouts();
+  };
 
   const resetFloatingPanelLayouts = useCallback(() => {
     const next = defaultFloatingPanelLayouts();
@@ -2659,9 +2707,12 @@ export function VersTable({
       user.email ||
       "Giocatore";
 
-    setProfileFirstName(firstName);
-    setProfileLastName(lastName);
-    setProfileNickname(profile.nickname ?? "");
+    // Realtime also echoes layout-only writes while the profile form is open.
+    if (!profileDraftDirtyRef.current) {
+      setProfileFirstName(firstName);
+      setProfileLastName(lastName);
+      setProfileNickname(profile.nickname ?? "");
+    }
     setProfileDisplayName(displayName);
     if (
       includeTableLayout &&
@@ -2683,7 +2734,14 @@ export function VersTable({
       setLeftCollapsed(nextLeftCollapsed);
       setRightCollapsed(nextRightCollapsed);
     }
-  }, [supabase, user.displayName, user.email, user.uid]);
+    if (!hudThemeRef.current) {
+      const nextTheme = readHudTheme(profile.table_layout);
+      hudThemeRef.current = savedThemeRef.current = nextTheme;
+      setHudTheme(nextTheme);
+      onHudThemeConfirmed?.(user.uid, nextTheme);
+      if (floatingLayoutSavePendingRef.current) void flushFloatingPanelLayouts();
+    }
+  }, [flushFloatingPanelLayouts, onHudThemeConfirmed, supabase, user.displayName, user.email, user.uid]);
 
   const loadCharacterMacros = useCallback(async () => {
     const loadSequence = beginLatestLoad(characterMacrosLoadSequenceRef);
@@ -2777,6 +2835,7 @@ export function VersTable({
         .eq("firebase_uid", user.uid);
       if (result.error) throw result.error;
 
+      profileDraftDirtyRef.current = false;
       setProfileFirstName(firstName);
       setProfileLastName(lastName);
       setProfileNickname(nickname);
@@ -2806,9 +2865,10 @@ export function VersTable({
   };
 
   const openUserProfile = () => {
+    profileDraftDirtyRef.current = false;
     setAccountMenuOpen(false);
     setProfileOpen(true);
-    void loadUserProfile().catch((reason) =>
+    void loadUserProfile(!hudThemeRef.current).catch((reason) =>
       setError(
         reason instanceof Error
           ? reason.message
@@ -8492,7 +8552,8 @@ export function VersTable({
   // Contextual shortcuts expose the existing dock, including a user's custom
   // placement. They do not persist a new sidebar layout just to show one tool.
   const dialogOpen = Boolean(
-    profileOpen ||
+    themePreview ||
+      profileOpen ||
       characterCreatorOpen ||
       uploading ||
       (macroEditorOpen && macroEditorCharacter) ||
@@ -8617,24 +8678,27 @@ export function VersTable({
 
   if (loading) {
     return (
-      <main className="table-loading">
-        <span className="loader" />
-        <strong>{t("Preparo la scena…")}</strong>
-        <LanguageToggle />
-      </main>
+      <GateShell theme={activeTheme}>
+        <GateProgress title={t("Preparo la scena…")} />
+      </GateShell>
     );
   }
 
   return (
     <main
       data-hud-hidden={hudHidden || undefined}
+      data-hud-theme={activeTheme === DEFAULT_HUD_THEME ? undefined : activeTheme}
+      data-finish={HUD_THEMES[activeTheme].finish}
+      style={activeTheme === DEFAULT_HUD_THEME ? undefined : hudPaint(activeTheme)}
       aria-keyshortcuts="H"
       data-v-library={librarySide || undefined}
       className={`vers-shell cattedrale ${compact ? "v-compact" : ""} ${
         !rails.left ? "left-is-collapsed" : ""
       } ${!rails.right ? "right-is-collapsed" : ""}`}
     >
+      <HudMetal theme={activeTheme} />
       <TableHeader
+        appearanceOpen={!!themePreview}
         campaign={campaign.name}
         scene={activeScene?.name}
         master={hasMasterAccess}
@@ -8695,6 +8759,7 @@ export function VersTable({
               entries={displayedInitiative}
               tokens={revealedTokens}
               state={runningInitiative}
+              hudHidden={hudHidden}
               dead={deadInitiativeEntryIds}
               canAdvance={runnableInitiative.length > 0}
               onAdvance={hasMasterAccess ? advanceInitiative : undefined}
@@ -8719,6 +8784,7 @@ export function VersTable({
               >{t("Come Player")}</button>
             </div>
           )}
+          <HudThemeButton theme={hudTheme} onOpen={openHudThemes} />
           <button
             type="button"
             className="layout-reset-button"
@@ -9282,23 +9348,6 @@ export function VersTable({
       )}
 
       <section className="board-stage">
-        <CharacterCard
-          token={selectedToken}
-          showStats={canViewSelectedTokenStats}
-          sheetVitals={sheetVitals}
-          onOpen={() => openPanel(selectedToken ? "token" : "characters-list")}
-          macros={
-            selectedTokenCharacter &&
-            (selectedTokenCharacter.owner_user_id === user.uid ||
-              (hasMasterAccess && selectedTokenCharacter.kind === "npc")) &&
-            !openMacroCharacterIds.includes(selectedTokenCharacter.id)
-              ? {
-                  name: selectedTokenCharacter.name,
-                  open: () => toggleCharacterMacros(selectedTokenCharacter),
-                }
-              : undefined
-          }
-        />
         {macroRollResult && (
           <div
             key={macroRollResult.rollId}
@@ -9343,204 +9392,222 @@ export function VersTable({
             )}
           </div>
         )}
-        <MacroDockRow
-          dockRef={macroDockRef}
-          compact={compact}
-          order={macroDockOrder}
-          onOrderChange={updateMacroDockOrder}
-          onReorderStart={closeMenusForDockReorder}
-        >
-          <aside
-            ref={quickDieDockRef}
-            data-macro-dock-id={QUICK_DIE_DOCK_ID}
-            className={`macro-dock quick-die-dock ${
-              quickDieCollapsed ? "collapsed" : ""
-            }`}
-            aria-label={t("Dado rapido")}
+        <div className="v-dock-row">
+          <CharacterCard
+            token={selectedToken}
+            showStats={canViewSelectedTokenStats}
+            sheetVitals={sheetVitals}
+            onOpen={() => openPanel(selectedToken ? "token" : "characters-list")}
+            macros={
+              selectedTokenCharacter &&
+              (selectedTokenCharacter.owner_user_id === user.uid ||
+                (hasMasterAccess && selectedTokenCharacter.kind === "npc")) &&
+              !openMacroCharacterIds.includes(selectedTokenCharacter.id)
+                ? {
+                    name: selectedTokenCharacter.name,
+                    open: () => toggleCharacterMacros(selectedTokenCharacter),
+                  }
+                : undefined
+            }
+          />
+          <MacroDockRow
+            dockRef={macroDockRef}
+            order={macroDockOrder}
+            onOrderChange={updateMacroDockOrder}
+            onReorderStart={closeMenusForDockReorder}
           >
-            <button
-              type="button"
-              className="macro-dock-heading"
-              draggable
-              onClick={() => {
-                setQuickDieCollapsed((collapsed) => !collapsed);
-                setQuickDiePickerOpen(false);
-              }}
-              title={t("{p0} dado rapido · trascina per riordinare (Alt + frecce)", { p0: quickDieCollapsed ? t("Espandi") : t("Comprimi") })}
-              aria-expanded={!quickDieCollapsed}
+            <aside
+              ref={quickDieDockRef}
+              data-macro-dock-id={QUICK_DIE_DOCK_ID}
+              className={`macro-dock quick-die-dock ${
+                quickDieCollapsed ? "collapsed" : ""
+              }`}
+              aria-label={t("Dado rapido")}
             >
-              <strong>{t("Dado")}</strong>
-              <span aria-hidden="true">{quickDieCollapsed ? "＋" : "−"}</span>
-            </button>
-
-            {!quickDieCollapsed && (
-              <div className="quick-die-body">
-                <div className="macro-diamond-wrap">
-                  <button
-                    type="button"
-                    className={`macro-diamond quick-die ${
-                      quickDiePickerOpen ? "active" : ""
-                    }`}
-                    data-sides={quickDieSides}
-                    onClick={rollQuickDie}
-                    onPointerDown={(event) => {
-                      if (event.button === 2) event.stopPropagation();
-                    }}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setMacroMenu(null);
-                      setQuickDiePickerOpen((open) => !open);
-                    }}
-                    title={t("{p0}{p1} · click per tirare, destro per configurare il tiro", { p0: quickDieFormula, p1: quickDieMode !== "normal" ? ` · ${quickDieMode.toUpperCase()}` : "" })}
-                    aria-label={t("Tira {p0}{p1}", { p0: quickDieFormula, p1: quickDieMode === "adv" ? t(" con vantaggio") : quickDieMode === "dis" ? t(" con svantaggio") : "" })}
-                    aria-haspopup="menu"
-                    aria-expanded={quickDiePickerOpen}
-                  >
-                    <span>{t("D")}{quickDieSides}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="v-die-label"
-                    title={t("Configura il dado rapido")}
-                    aria-haspopup="menu"
-                    aria-expanded={quickDiePickerOpen}
-                    onClick={() => {
-                      setMacroMenu(null);
-                      setCategoryMenu(null);
-                      setQuickDiePickerOpen((open) => !open);
-                    }}
-                  >
-                    {quickDieFormula}<TableIcon name="up" size={12} />
-                  </button>
-                  {quickDieCount > 1 && (
-                    <span className="quick-die-count-badge" aria-hidden="true">
-                      ×{quickDieCount}
-                    </span>
-                  )}
-                  <MacroRollModeBadge mode={quickDieMode} />
-                  {quickDiePickerOpen && (
-                    <div className="quick-die-menu" role="menu">
-                      <strong>{t("Dado rapido")}</strong>
-                      <small>{quickDieFormula}{t(" · configura il tiro al volo.")}</small>
-                      <QuickDieCount count={quickDieCount} onChange={chooseQuickDieCount} />
-                      <div className="quick-die-presets">
-                        {QUICK_DIE_PRESETS.map((sides) => (
-                          <button
-                            type="button"
-                            className={quickDieSides === sides ? "active" : ""}
-                            key={sides}
-                            onClick={() => chooseQuickDie(sides, false)}
-                          >{t("d")}{sides}
-                          </button>
-                        ))}
-                      </div>
-                      <form
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          chooseQuickDie(quickDieInput);
-                        }}
-                      >
-                        <label htmlFor="quick-die-custom">{t("Facce personalizzate")}</label>
-                        <div>
-                          <span>{t("d")}</span>
-                          <input
-                            id="quick-die-custom"
-                            type="number"
-                            min="2"
-                            max="10000"
-                            value={quickDieInput}
-                            onChange={(event) =>
-                              setQuickDieInput(event.target.value)
-                            }
-                          />
-                          <button type="submit">{t("Imposta")}</button>
-                        </div>
-                      </form>
-                      <MacroRollModeOptions
-                        mode={quickDieMode}
-                        onChange={setQuickDieMode}
-                        includeBonusHint={false}
-                      />
-                      <button
-                        type="button"
-                        className="quick-die-roll-button"
-                        onClick={rollQuickDie}
-                      >{t("Tira ")}{quickDieFormula}{quickDieMode !== "normal" ? ` · ${quickDieMode.toUpperCase()}` : ""}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </aside>
-
-          {openMacroCharacters.map((character) => {
-            const collapsed = collapsedMacroCharacterIds.includes(
-              character.id,
-            );
-            const { uncategorized, sections } = macroSectionsForCharacter(
-              character.id,
-            );
-            return (
-              <aside
-                data-macro-dock-id={characterMacroDockId(character.id)}
-                className={`macro-dock ${collapsed ? "collapsed" : ""}`}
-                aria-label={t("Macro di {p0}", { p0: character.name })}
-                key={character.id}
+              <button
+                type="button"
+                className="macro-dock-heading"
+                onClick={() => {
+                  setQuickDieCollapsed((collapsed) => !collapsed);
+                  setQuickDiePickerOpen(false);
+                }}
+                title={quickDieToggleLabel}
+                aria-label={quickDieToggleLabel}
+                aria-expanded={!quickDieCollapsed}
               >
-                <div className="v-row-top">
-                  <button
-                    type="button"
-                    className="macro-dock-heading"
-                    draggable
-                    onClick={() => toggleMacroColumn(character.id)}
-                    title={t("{p0} macro di {p1} · trascina per riordinare (Alt + frecce)", { p0: collapsed ? t("Espandi") : t("Comprimi"), p1: character.name })}
-                    aria-label={t("Macro di {p0}", { p0: character.name })}
-                    aria-expanded={!collapsed}
-                  >
-                    <strong>{character.name}</strong>
-                    <span aria-hidden="true">{collapsed ? "＋" : "−"}</span>
-                  </button>
-                </div>
+                <strong>{t("Dado")}</strong>
+                <span aria-hidden="true">{quickDieCollapsed ? "＋" : "−"}</span>
+              </button>
 
-                {!collapsed && (
-                  <MacroTray
-                    character={character.name}
-                    uncategorized={uncategorized}
-                    sections={sections}
-                    expanded={expandedMacroCategoryIds}
-                    editing={!!categoryEditor}
-                    dragType={MACRO_DRAG_MIME}
-                    toggleCategory={toggleCategoryCollapsed}
-                    reveal={revealMacro?.characterId === character.id ? revealMacro : null}
-                    renderMacro={(macro) => renderMacroDiamond(macro, "board")}
-                    renderHeading={(category, index, count, tab) =>
-                      renderCategoryDivider(category, "board", index, sections.length, count, tab)
-                    }
-                    onCloseMenus={closeMenusForDockReorder}
-                    creatingSection={
-                      categoryEditor?.characterId === character.id &&
-                      categoryEditor.source === "board" && categoryEditor.categoryId === null
-                    }
-                    createButton={
-                      <button
-                        type="button"
-                        className="macro-diamond add v-new"
-                        onClick={() => openMacroCreator(character)}
-                        title={t("Nuova macro per {p0}", { p0: character.name })}
-                        aria-label={t("Nuova macro per {p0}", { p0: character.name })}
-                      >
-                        <span><TableIcon name="plus" size={15}/>{t("Nuova macro")}</span>
-                      </button>
-                    }
-                    sectionControl={renderCategoryAddControl(character, "board")}
-                  />
-                )}
-              </aside>
-            );
-          })}
-        </MacroDockRow>
+              {!quickDieCollapsed && (
+                <div className="quick-die-body">
+                  <div className="macro-diamond-wrap">
+                    <button
+                      type="button"
+                      className={`macro-diamond quick-die ${
+                        quickDiePickerOpen ? "active" : ""
+                      }`}
+                      data-sides={quickDieSides}
+                      onClick={rollQuickDie}
+                      onPointerDown={(event) => {
+                        if (event.button === 2) event.stopPropagation();
+                      }}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setMacroMenu(null);
+                        setQuickDiePickerOpen((open) => !open);
+                      }}
+                      title={t("{p0}{p1} · click per tirare, destro per configurare il tiro", { p0: quickDieFormula, p1: quickDieMode !== "normal" ? ` · ${quickDieMode.toUpperCase()}` : "" })}
+                      aria-label={t("Tira {p0}{p1}", { p0: quickDieFormula, p1: quickDieMode === "adv" ? t(" con vantaggio") : quickDieMode === "dis" ? t(" con svantaggio") : "" })}
+                      aria-haspopup="menu"
+                      aria-expanded={quickDiePickerOpen}
+                    >
+                      <span>{t("D")}{quickDieSides}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="v-die-label"
+                      title={t("Configura il dado rapido")}
+                      aria-haspopup="menu"
+                      aria-expanded={quickDiePickerOpen}
+                      onClick={() => {
+                        setMacroMenu(null);
+                        setCategoryMenu(null);
+                        setQuickDiePickerOpen((open) => !open);
+                      }}
+                    >
+                      {quickDieFormula}<TableIcon name="up" size={12} />
+                    </button>
+                    {quickDieCount > 1 && (
+                      <span className="quick-die-count-badge" aria-hidden="true">
+                        ×{quickDieCount}
+                      </span>
+                    )}
+                    <MacroRollModeBadge mode={quickDieMode} />
+                    {quickDiePickerOpen && (
+                      <div className="quick-die-menu" role="menu">
+                        <strong>{t("Dado rapido")}</strong>
+                        <small>{quickDieFormula}{t(" · configura il tiro al volo.")}</small>
+                        <QuickDieCount count={quickDieCount} onChange={chooseQuickDieCount} />
+                        <div className="quick-die-presets">
+                          {QUICK_DIE_PRESETS.map((sides) => (
+                            <button
+                              type="button"
+                              className={quickDieSides === sides ? "active" : ""}
+                              key={sides}
+                              onClick={() => chooseQuickDie(sides, false)}
+                            >{t("d")}{sides}
+                            </button>
+                          ))}
+                        </div>
+                        <form
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            chooseQuickDie(quickDieInput);
+                          }}
+                        >
+                          <label htmlFor="quick-die-custom">{t("Facce personalizzate")}</label>
+                          <div>
+                            <span>{t("d")}</span>
+                            <input
+                              id="quick-die-custom"
+                              type="number"
+                              min="2"
+                              max="10000"
+                              value={quickDieInput}
+                              onChange={(event) =>
+                                setQuickDieInput(event.target.value)
+                              }
+                            />
+                            <button type="submit">{t("Imposta")}</button>
+                          </div>
+                        </form>
+                        <MacroRollModeOptions
+                          mode={quickDieMode}
+                          onChange={setQuickDieMode}
+                          includeBonusHint={false}
+                        />
+                        <button
+                          type="button"
+                          className="quick-die-roll-button"
+                          onClick={rollQuickDie}
+                        >{t("Tira ")}{quickDieFormula}{quickDieMode !== "normal" ? ` · ${quickDieMode.toUpperCase()}` : ""}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </aside>
+
+            {openMacroCharacters.map((character) => {
+              const collapsed = collapsedMacroCharacterIds.includes(
+                character.id,
+              );
+              const { uncategorized, sections } = macroSectionsForCharacter(
+                character.id,
+              );
+              return (
+                <aside
+                  data-macro-dock-id={characterMacroDockId(character.id)}
+                  className={`macro-dock ${collapsed ? "collapsed" : ""}`}
+                  aria-label={t("Macro di {p0}", { p0: character.name })}
+                  key={character.id}
+                >
+                  <div className="v-row-top">
+                    <button
+                      type="button"
+                      className="macro-dock-heading"
+                      draggable
+                      onClick={() => toggleMacroColumn(character.id)}
+                      title={t("{p0} macro di {p1} · trascina per riordinare (Alt + frecce)", { p0: collapsed ? t("Espandi") : t("Comprimi"), p1: character.name })}
+                      aria-label={t("Macro di {p0}", { p0: character.name })}
+                      aria-expanded={!collapsed}
+                    >
+                      <strong>{character.name}</strong>
+                      <span aria-hidden="true">{collapsed ? "＋" : "−"}</span>
+                    </button>
+                  </div>
+
+                  {!collapsed && (
+                    <MacroTray
+                      character={character.name}
+                      uncategorized={uncategorized}
+                      sections={sections}
+                      expanded={expandedMacroCategoryIds}
+                      editing={!!categoryEditor}
+                      dragType={MACRO_DRAG_MIME}
+                      toggleCategory={toggleCategoryCollapsed}
+                      reveal={revealMacro?.characterId === character.id ? revealMacro : null}
+                      renderMacro={(macro) => renderMacroDiamond(macro, "board")}
+                      renderHeading={(category, index, count, tab) =>
+                        renderCategoryDivider(category, "board", index, sections.length, count, tab)
+                      }
+                      onCloseMenus={closeMenusForDockReorder}
+                      creatingSection={
+                        categoryEditor?.characterId === character.id &&
+                        categoryEditor.source === "board" && categoryEditor.categoryId === null
+                      }
+                      createButton={
+                        <button
+                          type="button"
+                          className="macro-diamond add v-new"
+                          onClick={() => openMacroCreator(character)}
+                          title={t("Nuova macro per {p0}", { p0: character.name })}
+                          aria-label={t("Nuova macro per {p0}", { p0: character.name })}
+                        >
+                          <span><TableIcon name="plus" size={15}/>{t("Nuova macro")}</span>
+                        </button>
+                      }
+                      sectionControl={renderCategoryAddControl(character, "board")}
+                    />
+                  )}
+                </aside>
+              );
+            })}
+          </MacroDockRow>
+        </div>
 
         <div className="floating-toolbar">
           {TOOLBAR.filter(
@@ -10047,6 +10114,9 @@ export function VersTable({
                       tabIndex={fogObscured ? -1 : 0}
                       aria-pressed={selectedTokenIds.includes(token.id)}
                     >
+                      {!hudHidden && activeTurnTokens.has(token.id) && (
+                        <canvas className="v-turn-seal" width={1} height={1} aria-hidden="true" />
+                      )}
                       <TokenHealthRing
                         token={token}
                         showStats={hasMasterAccess || token.owner_user_id === user.uid}
@@ -11158,9 +11228,20 @@ export function VersTable({
         onChange={(event) => void uploadMap(event)}
       />
 
+      {themePreview && hudTheme && (
+        <HudThemePicker
+          saved={hudTheme}
+          preview={themePreview}
+          onPreview={setThemePreview}
+          onApply={applyHudTheme}
+          onCancel={cancelHudPreview}
+        />
+      )}
+
       {profileOpen && (
         <section
           className="profile-page"
+          hidden={!!themePreview}
           role="dialog"
           aria-modal="true"
           aria-labelledby="profile-page-title"
@@ -11182,6 +11263,7 @@ export function VersTable({
           <main className="profile-page-content">
             <form
               className="profile-card"
+              onChange={() => { profileDraftDirtyRef.current = true; }}
               onSubmit={(event) => {
                 event.preventDefault();
                 void saveUserProfile();
@@ -11248,6 +11330,8 @@ export function VersTable({
                   <small>{t("Se presente, sarà il nome mostrato agli altri giocatori.")}</small>
                 </label>
               </div>
+
+              <HudThemeButton theme={hudTheme} onOpen={openHudThemes} />
 
               <div className="profile-actions">
                 <button
