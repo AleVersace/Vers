@@ -58,14 +58,22 @@ complicate operazioni che al tavolo dovrebbero essere semplici.
   rivederla. Su touch i comandi restano visibili.
   Premi **H** per nascondere l’interfaccia e di nuovo **H** per ripristinarla
   senza cambiare l’inquadratura.
+- **HUD personale.** Dal menu **Master** o **Giocatore** apri **Aspetto HUD**
+  per provare le dodici finiture direttamente sul tavolo. **Salva aspetto**
+  memorizza la scelta sul tuo profilo. **Esc** ripristina la finitura precedente.
 - **Controlli a portata di mano:** il dettaglio del token resta selezionato mentre
   usi gli strumenti. Trascina un pannello dal titolo o dalla maniglia per
   spostarlo sulla mappa o agganciarlo a una barra laterale aperta.
-  **Esc** annulla lo spostamento. Puoi riordinare anche le barre delle macro.
+  **Esc** annulla lo spostamento. Il dado resta accanto al personaggio
+  selezionato. Puoi riordinare le barre delle macro alla sua destra.
+  Sugli schermi stretti le barre si dispongono nella riga sopra.
 - **Gioco condiviso, viste separate:** scene live per i giocatori, vista master,
   personaggi e NPC riutilizzabili e strumenti per l’iniziativa.
   Da **Master → Iniziativa** scegli **Avvia combattimento** per mostrare
-  l’ordine dei turni in alto. **Reset** nasconde la barra.
+  l’ordine dei turni in alto. Con **Prossimo turno** un filo d’oro passa
+  tra i ritratti e un astrolabio evidenzia i token visibili di chi deve agire.
+  Puoi passare subito al turno successivo. Se hai attivato la riduzione del
+  movimento, l’animazione rimane disattivata. **Reset** nasconde la barra.
 - **Un’installazione tua:** accesso su invito, interfaccia italiana, inglese, francese e tedesca,
   setup documentato con Firebase, Supabase e Vercel.
 - **Schede collegate, se vuoi:** un’app di schede personaggio gestita dal tuo

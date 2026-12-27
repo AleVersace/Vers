@@ -30,6 +30,8 @@ import { CharacterCard, RollLogEntry, TokenHealthRing } from "./table/TableCards
 import { LibraryTabs, RailHeading } from "./table/TablePanels";
 import { MacroTray } from "./table/MacroTray";
 import { QuickDieCount } from "./table/QuickDieCount";
+import { HudMetal, HudThemeButton, HudThemePicker, hudPaint } from "./table/HudThemes";
+import { DEFAULT_HUD_THEME, HUD_THEMES, readHudTheme, type HudThemeId } from "@/lib/vers/hud-themes";
 import { turnActors } from "@/lib/vers/turn-transition";
 import { useTableHud } from "./table/useTableHud";
 import { useSheetVitals } from "./table/useSheetVitals";
@@ -1799,6 +1801,9 @@ export function VersTable({
     null,
   );
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [hudTheme, setHudTheme] = useState<HudThemeId | null>(null);
+  const [themePreview, setThemePreview] = useState<HudThemeId | null>(null);
+  const activeTheme = themePreview ?? hudTheme ?? DEFAULT_HUD_THEME;
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileFirstName, setProfileFirstName] = useState("");
   const [profileLastName, setProfileLastName] = useState("");
@@ -1936,6 +1941,10 @@ export function VersTable({
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const macroDockRef = useRef<HTMLDivElement | null>(null);
   const macroDockOrderRef = useRef(macroDockOrder);
+  // A transient preview must never enter a concurrent panel-layout save.
+  const hudThemeRef = useRef(hudTheme);
+  const savedThemeRef = useRef(hudTheme);
+  const profileDraftDirtyRef = useRef(false);
   const quickDieDockRef = useRef<HTMLElement | null>(null);
   const tokenMacroRef = useRef<HTMLElement | null>(null);
   const mapInputRef = useRef<HTMLInputElement | null>(null);
@@ -2506,7 +2515,8 @@ export function VersTable({
   }, []);
 
   const flushFloatingPanelLayouts = useCallback(async () => {
-    if (floatingLayoutSaveInFlightRef.current) {
+    // A slow first profile read must not replace the user's theme with the default.
+    if (!hudThemeRef.current || floatingLayoutSaveInFlightRef.current) {
       floatingLayoutSavePendingRef.current = true;
       return;
     }
@@ -2516,7 +2526,8 @@ export function VersTable({
       do {
         floatingLayoutSavePendingRef.current = false;
         const panels = floatingPanelLayoutsRef.current;
-        const result = await supabase
+        const theme = hudThemeRef.current;
+        const saved = await supabase
           .from("app_users")
           .update({
             table_layout: {
@@ -2524,18 +2535,27 @@ export function VersTable({
               panels,
               docking: panelDockPlacementsRef.current,
               macroDockOrder: macroDockOrderRef.current,
+              hudTheme: theme,
               leftRailCollapsed: leftCollapsedRef.current,
               rightRailCollapsed: rightCollapsedRef.current,
             },
           })
-          .eq("firebase_uid", user.uid);
-        if (result.error) {
-          setError(
-            "Layout aggiornato sullo schermo, ma non salvato sul profilo.",
-          );
-          floatingLayoutSavePendingRef.current = false;
+          .eq("firebase_uid", user.uid)
+          .select("firebase_uid")
+          .single()
+          .then(({ error }) => !error, () => false);
+        if (!saved) {
+          if (floatingLayoutSavePendingRef.current) continue;
+          if (theme !== savedThemeRef.current) {
+            hudThemeRef.current = savedThemeRef.current;
+            setHudTheme(savedThemeRef.current);
+            setError("Aspetto non salvato. Riprova.");
+          } else {
+            setError("Layout aggiornato sullo schermo, ma non salvato sul profilo.");
+          }
           break;
         }
+        savedThemeRef.current = theme;
       } while (floatingLayoutSavePendingRef.current);
     } finally {
       floatingLayoutSaveInFlightRef.current = false;
@@ -2551,6 +2571,20 @@ export function VersTable({
       void flushFloatingPanelLayouts();
     }, 450);
   }, [flushFloatingPanelLayouts]);
+
+  const openHudThemes = () => setThemePreview(hudTheme);
+  const cancelHudPreview = useCallback(() => setThemePreview(null), []);
+  const applyHudTheme = () => {
+    if (!themePreview || !hudTheme) return;
+    hudThemeRef.current = themePreview;
+    setHudTheme(themePreview);
+    setThemePreview(null);
+    if (floatingLayoutSaveTimerRef.current !== null) {
+      window.clearTimeout(floatingLayoutSaveTimerRef.current);
+      floatingLayoutSaveTimerRef.current = null;
+    }
+    void flushFloatingPanelLayouts();
+  };
 
   const resetFloatingPanelLayouts = useCallback(() => {
     const next = defaultFloatingPanelLayouts();
@@ -2667,9 +2701,12 @@ export function VersTable({
       user.email ||
       "Giocatore";
 
-    setProfileFirstName(firstName);
-    setProfileLastName(lastName);
-    setProfileNickname(profile.nickname ?? "");
+    // Realtime also echoes layout-only writes while the profile form is open.
+    if (!profileDraftDirtyRef.current) {
+      setProfileFirstName(firstName);
+      setProfileLastName(lastName);
+      setProfileNickname(profile.nickname ?? "");
+    }
     setProfileDisplayName(displayName);
     if (
       includeTableLayout &&
@@ -2691,7 +2728,13 @@ export function VersTable({
       setLeftCollapsed(nextLeftCollapsed);
       setRightCollapsed(nextRightCollapsed);
     }
-  }, [supabase, user.displayName, user.email, user.uid]);
+    if (!hudThemeRef.current) {
+      const nextTheme = readHudTheme(profile.table_layout);
+      hudThemeRef.current = savedThemeRef.current = nextTheme;
+      setHudTheme(nextTheme);
+      if (floatingLayoutSavePendingRef.current) void flushFloatingPanelLayouts();
+    }
+  }, [flushFloatingPanelLayouts, supabase, user.displayName, user.email, user.uid]);
 
   const loadCharacterMacros = useCallback(async () => {
     const loadSequence = beginLatestLoad(characterMacrosLoadSequenceRef);
@@ -2785,6 +2828,7 @@ export function VersTable({
         .eq("firebase_uid", user.uid);
       if (result.error) throw result.error;
 
+      profileDraftDirtyRef.current = false;
       setProfileFirstName(firstName);
       setProfileLastName(lastName);
       setProfileNickname(nickname);
@@ -2814,9 +2858,10 @@ export function VersTable({
   };
 
   const openUserProfile = () => {
+    profileDraftDirtyRef.current = false;
     setAccountMenuOpen(false);
     setProfileOpen(true);
-    void loadUserProfile().catch((reason) =>
+    void loadUserProfile(!hudThemeRef.current).catch((reason) =>
       setError(
         reason instanceof Error
           ? reason.message
@@ -8500,7 +8545,8 @@ export function VersTable({
   // Contextual shortcuts expose the existing dock, including a user's custom
   // placement. They do not persist a new sidebar layout just to show one tool.
   const dialogOpen = Boolean(
-    profileOpen ||
+    themePreview ||
+      profileOpen ||
       characterCreatorOpen ||
       uploading ||
       (macroEditorOpen && macroEditorCharacter) ||
@@ -8636,13 +8682,18 @@ export function VersTable({
   return (
     <main
       data-hud-hidden={hudHidden || undefined}
+      data-hud-theme={activeTheme === DEFAULT_HUD_THEME ? undefined : activeTheme}
+      data-finish={HUD_THEMES[activeTheme].finish}
+      style={activeTheme === DEFAULT_HUD_THEME ? undefined : hudPaint(activeTheme)}
       aria-keyshortcuts="H"
       data-v-library={librarySide || undefined}
       className={`vers-shell cattedrale ${compact ? "v-compact" : ""} ${
         !rails.left ? "left-is-collapsed" : ""
       } ${!rails.right ? "right-is-collapsed" : ""}`}
     >
+      <HudMetal theme={activeTheme} />
       <TableHeader
+        appearanceOpen={!!themePreview}
         campaign={campaign.name}
         scene={activeScene?.name}
         master={hasMasterAccess}
@@ -8728,6 +8779,7 @@ export function VersTable({
               >{t("Come Player")}</button>
             </div>
           )}
+          <HudThemeButton theme={hudTheme} onOpen={openHudThemes} />
           <button
             type="button"
             className="layout-reset-button"
@@ -11171,9 +11223,20 @@ export function VersTable({
         onChange={(event) => void uploadMap(event)}
       />
 
+      {themePreview && hudTheme && (
+        <HudThemePicker
+          saved={hudTheme}
+          preview={themePreview}
+          onPreview={setThemePreview}
+          onApply={applyHudTheme}
+          onCancel={cancelHudPreview}
+        />
+      )}
+
       {profileOpen && (
         <section
           className="profile-page"
+          hidden={!!themePreview}
           role="dialog"
           aria-modal="true"
           aria-labelledby="profile-page-title"
@@ -11195,6 +11258,7 @@ export function VersTable({
           <main className="profile-page-content">
             <form
               className="profile-card"
+              onChange={() => { profileDraftDirtyRef.current = true; }}
               onSubmit={(event) => {
                 event.preventDefault();
                 void saveUserProfile();
@@ -11261,6 +11325,8 @@ export function VersTable({
                   <small>{t("Se presente, sarà il nome mostrato agli altri giocatori.")}</small>
                 </label>
               </div>
+
+              <HudThemeButton theme={hudTheme} onOpen={openHudThemes} />
 
               <div className="profile-actions">
                 <button

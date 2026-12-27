@@ -30,6 +30,22 @@ test("the campaign roster preserves display names, avatars and roles without acc
   });
 });
 
+test("the HUD finish persists only on the signed-in user's table layout", async () => {
+  const layout = { version: 4, hudTheme: "verdigris", macroDockOrder: ["quick-die", "character:hero"] };
+  await asUser(db, claims("player"), async () => {
+    const saved = await db.query("update public.app_users set table_layout=$1 where firebase_uid='player' returning firebase_uid", [layout]);
+    assert.deepEqual(saved.rows, [{ firebase_uid: "player" }]);
+  });
+  await asUser(db, claims("master"), async () => {
+    const other = await db.query("update public.app_users set table_layout='{}' where firebase_uid='player' returning firebase_uid");
+    assert.deepEqual(other.rows, []);
+    assert.equal((await db.query("select table_layout from public.app_users")).rows[0].table_layout.hudTheme, undefined);
+  });
+  await asUser(db, claims("player"), async () => {
+    assert.deepEqual((await db.query("select table_layout from public.app_users")).rows[0].table_layout, layout);
+  });
+});
+
 test("editing one's profile and layout still works and synchronizes the shared projection", async () => {
   await asUser(db, claims("player"), async () => {
     await db.query("update public.app_users set display_name='Hero',first_name='Private',nickname='Hero',table_layout=$1 where firebase_uid='player'", [{ version: 2 }]);

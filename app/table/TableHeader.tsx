@@ -127,6 +127,7 @@ export function TurnOrder({
 }
 
 interface TableHeaderProps {
+  appearanceOpen: boolean;
   campaign: string;
   scene?: string;
   master: boolean;
@@ -146,6 +147,7 @@ interface TableHeaderProps {
 }
 
 export function TableHeader({
+  appearanceOpen,
   campaign,
   scene,
   master,
@@ -165,7 +167,7 @@ export function TableHeader({
 }: TableHeaderProps) {
   const [settings, setSettings] = useState(false);
   const header = useRef<HTMLElement>(null);
-  const pinned = settings || !!floatingTabs || hudHidden;
+  const pinned = settings || appearanceOpen || !!floatingTabs || hudHidden;
   // A new turn or a restored HUD should be visible before the next fade.
   useEffect(() => {
     if (!pinned && header.current) return watchHeaderIdle(header.current);

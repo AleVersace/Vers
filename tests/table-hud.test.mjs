@@ -5,6 +5,8 @@ import test from "node:test";
 import { createElement as element } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { DEFAULT_HUD_THEME, HUD_THEMES, HUD_THEME_IDS, paletteChannels, readHudTheme } from "../lib/vers/hud-themes.ts";
+import { catalogs } from "../lib/i18n/translate.ts";
 import { isHudShortcut, isLibraryPanel, macroAbbreviation, visibleRails, watchHeaderIdle } from "../lib/vers/table-hud.ts";
 
 test("the header fades away from the top edge, ignores mouse motion on the map and stays on for touch", () => {
@@ -147,6 +149,67 @@ const { TokenHealthRing, CharacterCard, RollLogEntry } = component("TableCards")
 const { QuickDieCount } = component("QuickDieCount");
 const { TurnOrder, TableHeader } = component("TableHeader");
 const { MacroDockRow } = component("../MacroDockRow");
+const { HudMetal, HudThemeButton, HudThemePicker, hudPaint } = component("HudThemes");
+
+test("legacy layouts and unrecognized HUD finishes keep the unfiltered original", () => {
+  for (const layout of [undefined, null, [], {}, { version: 4, panels: {} }, "grove",
+    ...["constructor", "__proto__", "url(#other)", "obsolete", 1, {}, ["blood"]].map(hudTheme => ({ hudTheme }))]) {
+    assert.equal(readHudTheme(layout), "cathedral");
+  }
+  assert.equal(renderToStaticMarkup(element(HudMetal, { theme: DEFAULT_HUD_THEME })), "");
+  const pending = renderToStaticMarkup(element(HudThemeButton, { theme: null }));
+  assert.match(pending, /disabled=""/);
+});
+
+test("each HUD finish has a localized name, a unique emblem and legible enamel and metal colors", () => {
+  const luminance = hex => {
+    const [r, g, b] = hex.slice(1).match(/../g).map(pair => {
+      const channel = parseInt(pair, 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  assert.ok(HUD_THEME_IDS.length >= 12);
+  assert.equal(new Set(HUD_THEME_IDS.map(id => HUD_THEMES[id].emblem)).size, HUD_THEME_IDS.length);
+  for (const id of HUD_THEME_IDS) {
+    const { name, palette } = HUD_THEMES[id];
+    for (const entries of Object.values(catalogs)) assert.ok(entries[name]?.trim(), name);
+    assert.equal(readHudTheme({ version: 4, hudTheme: id }), id);
+    const paint = hudPaint(id);
+    for (const color of palette) assert.match(color, /^#[0-9a-f]{6}$/i);
+    for (const [light, dark] of [["metal", "base"], ["light", "raised"], ["pearl", "raised"]]) {
+      const contrast = (luminance(paint["--hud-" + light]) + 0.05) / (luminance(paint["--hud-" + dark]) + 0.05);
+      assert.ok(contrast >= 4.5, `${name} ${light} on ${dark} (${contrast})`);
+    }
+    const channels = paletteChannels(palette);
+    assert.equal(channels.length, 3);
+    for (const table of channels) {
+      const curve = table.split(" ").map(Number);
+      assert.equal(curve.length, 9);
+      assert.ok(curve.every(value => value >= 0 && value <= 1));
+    }
+    if (id === DEFAULT_HUD_THEME) continue;
+    const markup = renderToStaticMarkup(element(HudMetal, { theme: id }));
+    assert.ok(markup.includes(`<filter id="vers-metal-${id}"`));
+    assert.equal(paint["--hud-finish"], `url("#vers-metal-${id}")`);
+    assert.equal(markup.match(/tableValues=/g)?.length, 3);
+  }
+});
+
+test("the HUD picker selects exactly the preview, and only enables saving when it changes", () => {
+  const render = preview => renderToStaticMarkup(element(HudThemePicker, { saved: "abyss", preview }));
+  const original = render("abyss");
+  assert.match(original, /role="dialog" aria-labelledby="hud-appearance-title"/);
+  assert.match(original, /role="radiogroup"/);
+  assert.equal(original.match(/type="radio"/g)?.length, HUD_THEME_IDS.length);
+  assert.match(original, /disabled="">Salva aspetto/);
+  for (const preview of ["cathedral", "obsidian", "grove"]) {
+    const changed = render(preview);
+    assert.doesNotMatch(changed, /disabled=""/);
+    assert.equal(changed.match(/checked=""/g)?.length, 1);
+    assert.ok(changed.match(/<input [^>]+checked=""[^>]*>/)?.[0].includes(`value="${preview}"`));
+  }
+});
 
 test("the quick die always precedes one scrolling lane, even with legacy positions", () => {
   const die = "quick-die";
