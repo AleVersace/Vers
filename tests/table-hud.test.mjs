@@ -9,8 +9,21 @@ import {
   DEFAULT_HUD_THEME, HUD_THEMES, HUD_THEME_IDS, paletteChannels,
   readHudTheme, readLoginTheme, rememberLoginTheme,
 } from "../lib/vers/hud-themes.ts";
+import { versIcon } from "../lib/vers/vers-icon.ts";
 import { catalogs } from "../lib/i18n/translate.ts";
 import { isHudShortcut, isLibraryPanel, macroAbbreviation, visibleRails, watchHeaderIdle } from "../lib/vers/table-hud.ts";
+
+test("the tab icon uses the current finish without changing the seal", () => {
+  const withoutColor = svg => svg.replace(/#[0-9a-f]{6}/gi, "");
+  const icons = new Set();
+  for (const id of HUD_THEME_IDS) {
+    const svg = versIcon(id);
+    for (const index of [0, 6, 7, 8]) assert.ok(svg.includes(HUD_THEMES[id].palette[index]), id);
+    assert.equal(withoutColor(svg), withoutColor(versIcon()));
+    icons.add(svg);
+  }
+  assert.equal(icons.size, HUD_THEME_IDS.length);
+});
 
 test("the header fades away from the top edge, ignores mouse motion on the map and stays on for touch", () => {
   const media = Object.assign(new EventTarget(), { matches: true });

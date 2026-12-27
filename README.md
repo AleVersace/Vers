@@ -1,45 +1,40 @@
-# Vers
+<h1 align="center"><img src="docs/assets/vers-cover.webp" width="100%" alt="Vers"></h1>
 
-An opinionated, open-source virtual tabletop for maps, tokens and reusable dice rolls.
+<p align="center">
+  <strong>An open-source virtual tabletop for your role-playing group.</strong><br>
+  <a href="docs/DEPLOYMENT.md">Set up a table</a> ·
+  <a href="docs/TRAILER.md#english">Watch the trailer · 45 s</a> ·
+  <a href="docs/SHOWCASE.md">Explore the table</a> ·
+  <a href="https://aleversace.itch.io/vers">Browser demo</a> ·
+  <a href="README.it.md">Italiano</a>
+</p>
 
-**[Try the browser demo on itch.io](https://aleversace.itch.io/vers)** — no account needed.
-Save Attack: d20 + 5 or Damage: 2d6 + 3 as a macro — a reusable dice-roll
-button — then click to roll. Try maps and grid-snapped tokens with fictional data.
-The demo runs independently in each browser and resets on reload; it has no
-multiplayer or lasting session saves. Its corresponding source is downloadable
-on the demo page. It is separate from the maintainer's personal installation.
+[![A turn passes to Orin at the Amber Observatory. The initiative order sits above the map, with Lyra’s portrait, quick die and macro shortcuts below.](docs/assets/table-en.webp)](docs/SHOWCASE.md)
 
-**[Set up your own table](docs/DEPLOYMENT.md)** · [Italiano](README.it.md)
-
-**[Video showcase](docs/SHOWCASE.md)** — start with the full walkthrough, then
-explore one short video per feature. [Vers on YouTube](https://www.youtube.com/@VersTabletop).
-
-**Watch the trailer · 45 seconds · English**
-
-https://github.com/user-attachments/assets/e0db45de-d0a3-4c81-a38c-3cffdd93ee8b
-
-**Download the original Full HD videos:** [English (MP4)](https://github.com/AleVersace/Vers/releases/download/trailer-v2/vers-trailer-v2-en-1080p.mp4) · [Italiano (MP4)](https://github.com/AleVersace/Vers/releases/download/trailer-v2/vers-trailer-v2-it-1080p.mp4) · [Credits and details](docs/TRAILER.md)
-
-Music: “Pathfinder” by Scott Buckley · CC BY 4.0. [Credits and permissions](docs/TRAILER.md#music-credit-and-permission).
+**Run the encounter on the map.** Move a token, measure a shot and roll
+the damage from a saved macro. Everyone can see the roll. When the GM
+advances the turn, a trail of light links the portraits and an astrolabe
+marks the next token.
 
 <details>
-<summary>Cover artwork</summary>
+<summary>Play the English trailer · 45 seconds</summary>
 
-![Vers cover illustration: a gold-lined tactical map, round tokens and a twenty-sided die.](docs/assets/vers-cover.webp)
+https://github.com/user-attachments/assets/b40f42f7-2a43-41ba-beb4-5451a8b1cf63
+
+[Download Full HD](https://github.com/AleVersace/Vers/releases/download/trailer-v3/vers-trailer-v3-en-1080p.mp4) · [Italian version and credits](docs/TRAILER.md#italiano) · [Earlier video guides](docs/SHOWCASE.md#video-archive)
 
 </details>
 
-Vers is an **opinionated virtual tabletop** for role-playing games that benefit
-from maps, distance measurements, tokens and shared dice. It is useful across
-many tabletop RPGs, with familiar tools for tactical play and no requirement to
-adopt one particular game's rules engine.
+**[Try the browser demo on itch.io](https://aleversace.itch.io/vers)** with
+fictional characters and maps. Save an attack such as `d20 + 5` and click it
+to roll. This separate, single-browser edition uses an earlier interface.
+It requires no account, resets on reload and includes a source download.
+For multiplayer and persistent campaigns, [set up your own table](docs/DEPLOYMENT.md).
 
-I build Vers around the way I like to run games: practical interactions that keep
-the session moving, with as little setup and unnecessary complexity as possible.
-Features are deliberately chosen and shaped for that workflow. The aim is to
-make playing faster and easier, not to cover every possible rule or setting.
+## What makes Vers different
 
-### What makes Vers different
+I built Vers around the way I run games. The tools I use every turn stay
+within reach. The details of each roll, token or scene open when I need them.
 
 - **One-click dice rolls:** save attacks, damage or other recurring rolls as
   reusable macro buttons. Add temporary bonuses, use ADV/DIS and share results
@@ -57,8 +52,8 @@ make playing faster and easier, not to cover every possible rule or setting.
 - **Personal HUD.** Open **GM** or **Player → HUD appearance** to preview
   twelve finishes on the table. **Save appearance** stores your choice
   on your profile. **Esc** restores the previous finish. The campaign list,
-  loading screens and turn effects use your profile colors. Before you sign
-  in, Vers uses the last confirmed finish on this browser. It remembers
+  loading screens, turn effects and browser tab icon use your profile colors.
+  Before you sign in, Vers uses the last confirmed finish on this browser. It remembers
   only the finish ID for that screen and defaults to Cathedral.
 - **Controls that stay close to play:** token details remain selected while you
   use map tools. Drag a panel by its title or grip to float it over the map
@@ -68,7 +63,7 @@ make playing faster and easier, not to cover every possible rule or setting.
   docks move to the row above.
 - **A shared table, separate views:** live player scenes, a master view, reusable
   characters and NPCs, and initiative tools for encounters.
-  Choose **Master → Initiative → Start combat** to show the turn order
+  Choose **GM → Initiative → Start combat** to show the turn order
   above the map. **Next turn** briefly traces the change across portraits
   and highlights the next visible tokens. You can advance again immediately.
   The animation respects reduced motion. **Reset** hides the turn order.
