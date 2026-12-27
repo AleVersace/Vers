@@ -249,6 +249,26 @@
   max-width: 37.5vw;
   top: clamp(7px, 0.6vw, 10px);
 }
+/* Neither animation creates a hit target or contributes to the scrolling rail. */
+.cattedrale .v-turn-thread,
+.cattedrale .v-turn-seal {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+}
+.cattedrale .v-turn-thread {
+  inset: -20px;
+  width: calc(100% + 40px);
+  height: calc(100% + 40px);
+}
+.cattedrale .v-turn-seal {
+  /* Four token diameters including the 3px border on either side. */
+  width: calc(400% + 24px);
+  height: calc(400% + 24px);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
 .cattedrale .v-turns:before {
   content: "";
   position: absolute;
@@ -858,13 +878,25 @@
   filter: brightness(1.11);
 }
 /* Character card and latest roll. */
-.cattedrale .v-party {
+/* Let the die follow the actual card width, including a name-only card.
+   Only the track to its right may resize or scroll as characters are opened. */
+.cattedrale .v-dock-row {
   position: absolute;
-  z-index: 12;
-  left: var(--edge);
-  bottom: var(--edge);
-  width: var(--hero);
+  inset: auto var(--edge) var(--edge);
+  display: flex;
+  gap: var(--gap);
+  align-items: flex-end;
   pointer-events: none;
+}
+.cattedrale .v-party {
+  position: relative;
+  z-index: 12;
+  flex: none;
+  width: var(--hero);
+  max-width: var(--hero);
+}
+.cattedrale .v-party:has(.v-hero[data-name-only]) {
+  width: max-content;
 }
 .cattedrale .v-party > button {
   pointer-events: auto;
@@ -912,9 +944,21 @@
 .cattedrale .v-party .v-hero:not(:has(.v-armor)) .v-stat {
   padding-right: 0;
 }
-.cattedrale .v-hero[data-name-only] + .v-summon {
-  right: auto;
-  left: var(--arch);
+@media (min-width: 590px), (min-width: 500px) and (max-height: 550px) {
+  /* On a short name the shortcut can use its die icon alone. */
+  .cattedrale .v-hero[data-name-only] + .v-summon {
+    container: summon / inline-size;
+    right: auto;
+    left: var(--arch);
+    width: clamp(32px, calc(100% - var(--arch) + var(--gap) / 2), 96px);
+    justify-content: center;
+    padding-inline: 5px;
+  }
+}
+@container summon (max-width: 69px) {
+  .cattedrale .v-summon > span {
+    display: none;
+  }
 }
 .cattedrale .v-stat {
   position: relative;
@@ -1021,15 +1065,13 @@
 /* Macro docks. */
 .cattedrale .board-stage .macro-docks {
   --tray-lift: 0px;
-  position: absolute;
+  position: relative;
+  inset: auto;
+  flex: 1 1 0;
   display: flex;
   align-items: flex-end;
   justify-content: flex-start;
   z-index: 23;
-  top: auto;
-  bottom: var(--edge);
-  left: calc(var(--edge) + var(--hero) + var(--gap));
-  right: var(--edge);
   max-width: none;
   min-width: 0;
   padding: 0;
@@ -1622,8 +1664,7 @@
 }
 .cattedrale .macro-docks .quick-die-menu {
   --extent: 246px;
-  left: auto;
-  right: var(--edge);
+  left: clamp(10px, calc(var(--macro-center, 50vw) - var(--extent) / 2), calc(100vw - var(--extent) - 10px));
   bottom: calc(var(--edge) + max(var(--deck), var(--die)) + 11px);
 }
 .cattedrale .macro-docks .macro-action-menu.board {
@@ -2260,7 +2301,7 @@ body > .damage-type-options button small {
     flex-basis: 27px;
   }
   .cattedrale.v-compact .v-party {
-    width: 37.5vw;
+    max-width: 37.5vw;
   }
 }
 
@@ -3748,24 +3789,22 @@ body > .damage-type-options button small {
   .cattedrale.v-compact .board-stage .macro-docks {
     --bar-top: 36px;
     --tray-lift: calc(var(--die) + 9px);
-    left: var(--edge);
-    bottom: calc(var(--edge) + var(--tray-lift));
+    height: var(--die);
+    position: static;
   }
-  .cattedrale.v-compact .board-stage .macro-docks .quick-die-dock {
+  .cattedrale.v-compact .board-stage .macro-dock-lane {
     position: absolute;
-    bottom: calc(-1 * var(--tray-lift));
-    right: 0;
+    inset: auto 0 var(--tray-lift);
+    height: var(--deck);
   }
   .cattedrale.v-compact .v-party .v-summon {
-    left: calc(100% + 6px);
+    left: calc(100% + var(--gap) * 2 + var(--die));
     top: auto;
     bottom: 4px;
     right: auto;
     padding-inline: 8px;
   }
   .cattedrale .board-stage .macro-docks .quick-die-menu {
-    right: 9px;
-    left: auto;
     bottom: calc(var(--edge) + var(--deck) + var(--die) + 13px);
     max-height: calc(var(--screen-h) - var(--die) - var(--deck) - 34px);
   }
@@ -3829,8 +3868,8 @@ body > .damage-type-options button small {
 
 /* Short screens use a single row whenever there is room beside the portrait. */
 @media (max-width: 499px) and (max-height: 550px) {
-  .cattedrale.v-compact .board-stage .macro-docks {
-    left: calc(var(--edge) + 52px);
+  .cattedrale.v-compact .board-stage .macro-dock-lane {
+    left: 52px;
   }
   .vers-shell.cattedrale .board-stage .floating-toolbar {
     --size-tool: clamp(23px, calc((var(--screen-h) - 154px) / 7.34), 33px);

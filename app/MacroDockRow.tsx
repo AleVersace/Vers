@@ -125,13 +125,7 @@ function MacroDockTrack({ children }: { children: ReactElement<DockProps>[] }) {
       >
         <TableIcon name="right" />
       </button>
-      <div
-        className="macro-dock-track"
-        ref={ref}
-        onPointerOver={positionMacroOverlay}
-        onFocusCapture={positionMacroOverlay}
-        onContextMenuCapture={positionMacroOverlay}
-      >
+      <div className="macro-dock-track" ref={ref}>
         {children}
       </div>
       <button
@@ -150,7 +144,6 @@ function MacroDockTrack({ children }: { children: ReactElement<DockProps>[] }) {
 interface MacroDockRowProps {
   children: ReactNode;
   dockRef: RefObject<HTMLDivElement | null>;
-  compact: boolean;
   order: string[];
   onOrderChange: (order: string[]) => void;
   onReorderStart: () => void;
@@ -159,7 +152,6 @@ interface MacroDockRowProps {
 export function MacroDockRow({
   children,
   dockRef,
-  compact,
   order,
   onOrderChange,
   onReorderStart,
@@ -172,6 +164,8 @@ export function MacroDockRow({
   const suppressClickRef = useRef(false);
   const docks = Children.toArray(children).filter(isValidElement<DockProps>);
   const byId = new Map(docks.map((dock) => [dock.props["data-macro-dock-id"], dock]));
+  const die = byId.get(QUICK_DIE_DOCK_ID);
+  byId.delete(QUICK_DIE_DOCK_ID);
   const fullOrder = mergeMacroDockOrder(order, [...byId.keys()]);
   const visibleIds = fullOrder.filter((id) => byId.has(id));
   const orderedDocks = visibleIds.map((id) => byId.get(id)!);
@@ -179,7 +173,7 @@ export function MacroDockRow({
   const targetAt = (event: DragEvent<HTMLElement>) => {
     const dock = (event.target as Element).closest<HTMLElement>("[data-macro-dock-id]");
     const id = dock?.dataset.macroDockId;
-    if (!dock || !id) return null;
+    if (!dock || !id || !byId.has(id)) return null;
     const rect = dock.getBoundingClientRect();
     const placement = event.clientX < rect.left + rect.width / 2 ? "before" : "after";
     return { id, placement } as const;
@@ -198,8 +192,7 @@ export function MacroDockRow({
   const moved = useRef<{ id: string; keyboard: boolean } | null>(null);
   const expanded = orderedDocks
     .filter((dock) => !dock.props.className?.includes("collapsed"))
-    .map((dock) => dock.props["data-macro-dock-id"])
-    .filter((id) => id !== QUICK_DIE_DOCK_ID);
+    .map((dock) => dock.props["data-macro-dock-id"]);
 
   useLayoutEffect(() => {
     const move = moved.current;
@@ -221,8 +214,8 @@ export function MacroDockRow({
     if (!isDockDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
-    event.dataTransfer.dropEffect = "move";
     const target = targetAt(event);
+    event.dataTransfer.dropEffect = target ? "move" : "none";
     setDropTarget((current) => {
       if (!target || target.id === draggedId) return null;
       return current?.id === target.id && current.placement === target.placement
@@ -239,18 +232,14 @@ export function MacroDockRow({
     });
   });
 
-  // Reserve the die's slot even when all characters on one side are closed.
-  // Narrow viewports use one scrollable strip for all characters.
-  const dieIndex = visibleIds.indexOf(QUICK_DIE_DOCK_ID);
-  const trays = panels.filter((_, index) => index !== dieIndex);
-  const dieFirst = fullOrder.length > 1 && fullOrder[0] === QUICK_DIE_DOCK_ID;
-  const split = !compact && !dieFirst && fullOrder.at(-1) !== QUICK_DIE_DOCK_ID;
-
   return (
     <div
       ref={dockRef}
       className="macro-docks"
       aria-label={t("Dado rapido e macro aperte")}
+      onPointerOver={positionMacroOverlay}
+      onFocusCapture={positionMacroOverlay}
+      onContextMenuCapture={positionMacroOverlay}
       onPointerDown={(event) => {
         if (event.button === 2) event.stopPropagation();
       }}
@@ -289,7 +278,6 @@ export function MacroDockRow({
           moved.current = { id: sourceId, keyboard: false };
           onOrderChange(moveMacroDock(fullOrder, sourceId, target.id, target.placement));
         }
-        // Moving across the die can unmount the source before dragend fires.
         finishDrag();
       }}
       onDragEnd={(event) => {
@@ -302,7 +290,7 @@ export function MacroDockRow({
         const heading = (event.target as Element).closest(".macro-dock-heading");
         const id = heading?.closest("[data-macro-dock-id]")
           ?.getAttribute("data-macro-dock-id");
-        if (!id) return;
+        if (!id || !byId.has(id)) return;
         const direction = event.key === "ArrowLeft" ? -1 : 1;
         const targetId = visibleIds[visibleIds.indexOf(id) + direction];
         event.preventDefault();
@@ -313,13 +301,8 @@ export function MacroDockRow({
         onOrderChange(moveMacroDock(fullOrder, id, targetId, direction < 0 ? "before" : "after"));
       }}
     >
-      {!dieFirst && (
-        <MacroDockTrack>{split ? panels.slice(0, dieIndex) : trays}</MacroDockTrack>
-      )}
-      {panels[dieIndex]}
-      {(dieFirst || split) && (
-        <MacroDockTrack>{split ? panels.slice(dieIndex + 1) : trays}</MacroDockTrack>
-      )}
+      {die}
+      <MacroDockTrack>{panels}</MacroDockTrack>
     </div>
   );
 }

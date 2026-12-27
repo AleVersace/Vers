@@ -4,6 +4,7 @@ import "./globals.css";
 import "./interface.css";
 import "./table/surfaces.css";
 import "./table/cattedrale.css";
+import "./table/themes.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
