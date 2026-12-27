@@ -80,8 +80,16 @@ projection instead of private email and account fields.
 
 Storage contains image bytes; Postgres stores metadata and relationships.
 The client renews short-lived signed URLs instead of keeping public bucket URLs.
+It requests signatures in batches of up to 64 distinct paths and matches each
+result by path. A missing or denied file cannot take another file's signature.
 
 ## Realtime and cooperation
+
+The opening campaign read can display the map while Realtime connects. The
+client still takes a fresh snapshot after Postgres replication is ready before
+reporting the table as connected. If that snapshot already loads the scene,
+the React effect for scene selection skips its duplicate read. A manual scene
+switch invalidates any outstanding read for the previous map.
 
 Database events notify clients about persisted changes. The browser makes
 optimistic movement updates and reconciles with persisted state.

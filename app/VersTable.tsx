@@ -1969,6 +1969,8 @@ export function VersTable({
   const characterInputRef = useRef<HTMLInputElement | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const activeSceneIdRef = useRef<string | null>(null);
+  const sceneLoadClaimedRef = useRef(false);
+  const sceneTokenIdsRef = useRef<string[]>([]);
   const realtimeReconnectRef = useRef<() => void>(() => undefined);
   const assetUrlsRef = useRef<Record<string, string>>({});
   const assetUrlLeasesRef = useRef<Record<string, AssetUrlLease>>({});
@@ -1993,6 +1995,7 @@ export function VersTable({
   const macroCategoriesLoadSequenceRef = useRef(0);
   const diceRollLogLoadSequenceRef = useRef(0);
   const campaignLoadSequenceRef = useRef(0);
+  const openingCampaignReadRef = useRef<number | null>(null);
   const sceneLoadSequenceRef = useRef(0);
   const pointerRef = useRef<
     | {
@@ -2140,9 +2143,14 @@ export function VersTable({
     initiativeRef.current = initiative;
   }, [drawings, initiative, sceneAssets, tokens]);
 
-  useEffect(() => {
-    activeSceneIdRef.current = activeSceneId;
-  }, [activeSceneId, hasMasterAccess]);
+  const activateScene = useCallback((sceneId: string | null) => {
+    if (activeSceneIdRef.current === sceneId) return;
+    invalidateLatestLoad(sceneLoadSequenceRef);
+    sceneLoadClaimedRef.current = false;
+    sceneTokenIdsRef.current = [];
+    activeSceneIdRef.current = sceneId;
+    setActiveSceneId(sceneId);
+  }, []);
 
   const activeScene =
     scenes.find((scene) => scene.id === activeSceneId) ?? null;
@@ -3197,17 +3205,14 @@ export function VersTable({
         id: string;
         storage_path: string;
       }>,
+      isCurrent: () => boolean,
     ) => {
       return refreshAssetUrls(
         rows,
         assetUrlsRef.current,
         assetUrlLeasesRef.current,
-        async (path, ttl) => {
-          const signed = await supabase.storage
-            .from(ASSET_BUCKET)
-            .createSignedUrl(path, ttl);
-          return signed.data?.signedUrl;
-        },
+        supabase.storage.from(ASSET_BUCKET),
+        { isCurrent },
       );
     },
     [supabase],
@@ -3230,8 +3235,19 @@ export function VersTable({
     return true;
   }, [initialChoice.campaign.id, supabase]);
 
-  const loadCampaignData = useCallback(async () => {
+  const loadCampaignData = useCallback(async (mode: "refresh" | "reconcile" = "refresh") => {
+    const opening = campaignLoadSequenceRef.current === 0;
     const loadSequence = beginLatestLoad(campaignLoadSequenceRef);
+    // Let the first authorized read paint the map while the post-join read
+    // races it. Only the latter can mark the connection as synchronized.
+    // Any other refresh, invalidation or successful commit closes this window.
+    if (opening) openingCampaignReadRef.current = loadSequence;
+    else if (mode !== "reconcile") openingCampaignReadRef.current = null;
+    const isCurrent = () =>
+      tableLifecycleActiveRef.current && (
+        isLatestLoad(campaignLoadSequenceRef, loadSequence) ||
+        openingCampaignReadRef.current === loadSequence
+      );
     const fogReadVersion = fogStateTrackerRef.current.captureReadVersion();
     const campaignId = initialChoice.campaign.id;
     const [
@@ -3280,6 +3296,7 @@ export function VersTable({
           ),
       ]);
 
+    if (!isCurrent()) return { current: false, sceneId: null };
     const firstError =
       campaignResult.error ||
       sceneResult.error ||
@@ -3304,13 +3321,17 @@ export function VersTable({
       ...character,
       ...(characterStatsById.get(character.id) ?? {}),
     });
-    const urls = await signAssetUrls([
-      ...rawAssets,
-      ...[...rawCharacters, ...rawCampaignNpcs].map((character) => ({
-        id: character.id,
-        storage_path: character.token_storage_path,
-      })),
-    ]);
+    const urls = await signAssetUrls(
+      [
+        ...rawAssets,
+        ...[...rawCharacters, ...rawCampaignNpcs].map((character) => ({
+          id: character.id,
+          storage_path: character.token_storage_path,
+        })),
+      ],
+      isCurrent,
+    );
+    if (!isCurrent()) return { current: false, sceneId: null };
     const nextAssets = rawAssets.map((asset) => ({
       ...asset,
       signedUrl: urls[asset.id],
@@ -3333,10 +3354,7 @@ export function VersTable({
       : currentSceneId && nextScenes.some((scene) => scene.id === currentSceneId)
         ? currentSceneId
         : (nextScenes[0]?.id ?? null);
-    if (!isLatestLoad(campaignLoadSequenceRef, loadSequence)) {
-      return { current: false, sceneId: null };
-    }
-
+    openingCampaignReadRef.current = null;
     setCampaign(nextCampaign);
     setAssets(nextAssets);
     setCharacters(
@@ -3359,10 +3377,16 @@ export function VersTable({
         fogStateTrackerRef.current.apply(scene.id, scene, fogReadVersion),
       ),
     );
-    activeSceneIdRef.current = nextActiveSceneId;
-    setActiveSceneId(nextActiveSceneId);
-    return { current: true, sceneId: nextActiveSceneId };
+    activateScene(nextActiveSceneId);
+    const current = isLatestLoad(campaignLoadSequenceRef, loadSequence);
+    if (!current) {
+      // The concurrent post-join read owns the first scene snapshot.
+      sceneLoadClaimedRef.current = true;
+    }
+    setLoading(false);
+    return { current, sceneId: nextActiveSceneId };
   }, [
+    activateScene,
     initialChoice.campaign.id,
     playerView,
     signAssetUrls,
@@ -3372,7 +3396,11 @@ export function VersTable({
 
   const loadSceneData = useCallback(
     async (sceneId: string) => {
+      if (!tableLifecycleActiveRef.current || sceneId !== activeSceneIdRef.current) return false;
+      sceneLoadClaimedRef.current = true;
       const loadSequence = beginLatestLoad(sceneLoadSequenceRef);
+      const isCurrent = () =>
+        tableLifecycleActiveRef.current && isLatestLoad(sceneLoadSequenceRef, loadSequence);
       const [
         tokenResult,
         sceneAssetResult,
@@ -3404,6 +3432,7 @@ export function VersTable({
             .maybeSingle(),
         ]);
 
+      if (!isCurrent()) return false;
       const firstError =
         tokenResult.error ||
         sceneAssetResult.error ||
@@ -3416,22 +3445,9 @@ export function VersTable({
       const tokenIds = rawTokens
         .map((row) => (typeof row.id === "string" ? row.id : null))
         .filter((id): id is string => Boolean(id));
-      const tokenStatsById = new Map<string, Record<string, unknown>>();
-      if (tokenIds.length > 0) {
-        const statsResult = await supabase
-          .from("token_stats")
-          .select(
-            "token_id,hp_current,hp_max,temp_hp,armor_class,difficulty_class,saving_throws,speed_ft,notes",
-          )
-          .in("token_id", tokenIds);
-        if (statsResult.error) throw statsResult.error;
-        for (const stats of statsResult.data ?? []) {
-          tokenStatsById.set(
-            stats.token_id as string,
-            stats as Record<string, unknown>,
-          );
-        }
-      }
+      // Stats may change between the read below and the first React commit,
+      // when the rendered tokens still describe the previous scene.
+      sceneTokenIdsRef.current = tokenIds;
       const characterIds = [
         ...new Set(
           rawTokens
@@ -3441,21 +3457,44 @@ export function VersTable({
             .filter((id): id is string => Boolean(id)),
           ),
       ];
+      const [statsResult, characterResult] = await Promise.all([
+        tokenIds.length
+          ? supabase
+              .from("token_stats")
+              .select(
+                "token_id,hp_current,hp_max,temp_hp,armor_class,difficulty_class,saving_throws,speed_ft,notes",
+              )
+              .in("token_id", tokenIds)
+          : null,
+        characterIds.length
+          ? supabase
+              .from("characters")
+              .select(
+                "id,owner_user_id,campaign_id,kind,name,token_storage_path,token_mime_type,token_width,token_height",
+              )
+              .in("id", characterIds)
+          : null,
+      ]);
+      if (!isCurrent()) return false;
+      if (statsResult?.error) throw statsResult.error;
+      if (characterResult?.error) throw characterResult.error;
+
+      const tokenStatsById = new Map<string, Record<string, unknown>>();
+      for (const stats of statsResult?.data ?? []) {
+        tokenStatsById.set(
+          stats.token_id as string,
+          stats as Record<string, unknown>,
+        );
+      }
       let nextSceneCharacters: Character[] = [];
-      if (characterIds.length > 0) {
-        const characterResult = await supabase
-          .from("characters")
-          .select(
-            "id,owner_user_id,campaign_id,kind,name,token_storage_path,token_mime_type,token_width,token_height",
-          )
-          .in("id", characterIds);
-        if (characterResult.error) throw characterResult.error;
+      if (characterResult) {
         const rawSceneCharacters = (characterResult.data ?? []) as Character[];
         const characterUrls = await signAssetUrls(
           rawSceneCharacters.map((character) => ({
             id: character.id as string,
             storage_path: character.token_storage_path as string,
           })),
+          isCurrent,
         );
         nextSceneCharacters = rawSceneCharacters.map((character) => ({
           ...EMPTY_CHARACTER_STATS,
@@ -3464,7 +3503,7 @@ export function VersTable({
         }));
       }
 
-      if (!isLatestLoad(sceneLoadSequenceRef, loadSequence)) return false;
+      if (!isCurrent()) return false;
 
       const nextTokens = rawTokens.map((row) => {
         const token = normalizeToken({
@@ -3604,7 +3643,7 @@ export function VersTable({
       >;
       do {
         if (!isCurrent()) return false;
-        campaignResult = await loaders.loadCampaignData();
+        campaignResult = await loaders.loadCampaignData("reconcile");
       } while (!campaignResult.current);
 
       if (!isCurrent()) return false;
@@ -3612,9 +3651,11 @@ export function VersTable({
         loadLatest(loaders.loadDiceRollLog),
         loadLatest(loaders.loadCharacterMacros),
         loadLatest(loaders.loadMacroCategories),
-        campaignResult.sceneId
-          ? loadLatest(() => loaders.loadSceneData(campaignResult.sceneId!))
-          : Promise.resolve(true),
+        loadLatest(() => {
+          // A master can switch maps while the previous snapshot is in flight.
+          const sceneId = activeSceneIdRef.current;
+          return sceneId ? loaders.loadSceneData(sceneId) : Promise.resolve(true);
+        }),
       ]);
       return results.every(Boolean) && isCurrent();
     },
@@ -3622,20 +3663,24 @@ export function VersTable({
   );
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void Promise.all([loadCampaignData(), loadDiceRollLog()])
-        .catch((reason) =>
-          setError(
-            reason instanceof Error ? reason.message : "Errore campagna.",
-          ),
-        )
-        .finally(() => setLoading(false));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      void loadCampaignData().catch((reason) => {
+        setError(reason instanceof Error ? reason.message : "Errore campagna.");
+        setLoading(false);
+      });
+      void loadDiceRollLog().catch((reason) =>
+        setError(reason instanceof Error ? reason.message : "Errore campagna."),
+      );
+    });
+    return () => { cancelled = true; };
   }, [loadCampaignData, loadDiceRollLog]);
 
   useEffect(() => {
-    if (!activeSceneId) return;
+    // Reconciliation and combined campaign/scene events already start a fresh
+    // read. Only an activation without an explicit read needs this fallback.
+    if (!activeSceneId || sceneLoadClaimedRef.current) return;
     loadSceneData(activeSceneId).catch((reason) =>
       setError(reason instanceof Error ? reason.message : "Errore scena."),
     );
@@ -3717,6 +3762,7 @@ export function VersTable({
     };
 
     const invalidateRealtimeLoads = () => {
+      openingCampaignReadRef.current = null;
       invalidateLatestLoad(campaignLoadSequenceRef);
       invalidateLatestLoad(sceneLoadSequenceRef);
       invalidateLatestLoad(diceRollLogLoadSequenceRef);
@@ -3846,6 +3892,7 @@ export function VersTable({
           return;
         }
         invalidateRealtimeLoads();
+        setLoading(false);
         databaseReady = false;
         databaseFailed = true;
         console.error(`VERS Realtime ${reason} failed`, refreshError);
@@ -4175,7 +4222,8 @@ export function VersTable({
                 rowString(previousStats, "token_id");
               if (
                 tokenId &&
-                tokensRef.current.some((token) => token.id === tokenId)
+                (sceneTokenIdsRef.current.includes(tokenId) ||
+                  tokensRef.current.some((token) => token.id === tokenId))
               ) {
                 markDatabaseActivity();
                 queueRefreshForAttempt(["scene"], false);
@@ -8912,10 +8960,7 @@ export function VersTable({
                     className={`scene-card ${
                       scene.id === activeSceneId ? "active" : ""
                     }`}
-                    onClick={() => {
-                      activeSceneIdRef.current = scene.id;
-                      setActiveSceneId(scene.id);
-                    }}
+                    onClick={() => activateScene(scene.id)}
                   >
                     <span
                       className="scene-preview"

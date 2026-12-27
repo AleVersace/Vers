@@ -70,18 +70,24 @@ test('short-lived asset URLs are cached, renewed for long sessions, and removed 
   const rows = [{ id: 'map', storage_path: 'active.png' }];
   const urls = { other: 'other-url' }, leases = {};
   const calls = [];
-  const sign = async (path, ttl) => { calls.push({path,ttl}); return `url-${calls.length}`; };
-  await refreshAssetUrls(rows, urls, leases, sign, 0);
-  await refreshAssetUrls(rows, urls, leases, sign, 1000);
+  const bucket = {
+    async createSignedUrl(path, ttl) {
+      calls.push({path,ttl});
+      return { data: { signedUrl: `url-${calls.length}` } };
+    },
+  };
+  const denied = { createSignedUrl: async () => ({ data: null, error: { status: 403 } }) };
+  await refreshAssetUrls(rows, urls, leases, bucket, { now: 0 });
+  await refreshAssetUrls(rows, urls, leases, bucket, { now: 1000 });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].ttl, ASSET_URL_TTL_SECONDS);
   assert.equal(ASSET_URL_TTL_SECONDS, 900);
-  await refreshAssetUrls(rows, urls, leases, sign, 850_000);
+  await refreshAssetUrls(rows, urls, leases, bucket, { now: 850_000 });
   assert.equal(urls.map, 'url-2');
-  await refreshAssetUrls(rows, urls, leases, async () => undefined, 1_800_000);
+  await refreshAssetUrls(rows, urls, leases, denied, { now: 1_800_000 });
   assert.equal(urls.map, undefined);
   assert.equal(urls.other, 'other-url');
-  await refreshAssetUrls(rows, urls, leases, sign, 2_000_000);
-  await refreshAssetUrls([{ id:'map',storage_path:'changed.png' }], urls, leases, async () => undefined, 2_000_001);
+  await refreshAssetUrls(rows, urls, leases, bucket, { now: 2_000_000 });
+  await refreshAssetUrls([{ id:'map',storage_path:'changed.png' }], urls, leases, denied, { now: 2_000_001 });
   assert.equal(urls.map, undefined);
 });
