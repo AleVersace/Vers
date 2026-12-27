@@ -584,8 +584,6 @@ export const templates: Record<string, string> = {
   "Modifica {p0}": "Edit {p0}",
   "Elimina {p0}": "Delete {p0}",
   "Elimina asset {p0}": "Delete asset {p0}",
-  "{p0} dado rapido · trascina per riordinare (Alt + frecce)":
-    "{p0} quick dice · drag to reorder (Alt + arrows)",
   "{p0}{p1} · click per tirare, destro per configurare il tiro":
     "{p0}{p1} · click to roll, right-click to configure",
   "Tira {p0}{p1}": "Roll {p0}{p1}",

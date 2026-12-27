@@ -19,46 +19,44 @@ test("old or malformed profiles retain a single quick die dock", () => {
   }
   assert.deepEqual(readMacroDockOrder({
     macroDockOrder: [characterA, null, "unknown", "character:", characterA, die, die],
-  }), [characterA, die]);
+  }), [die, characterA]);
   assert.deepEqual(readMacroDockOrder({ macroDockOrder: [characterA] }), [die, characterA]);
 });
 
-test("the die and any character can move in both directions among several docks", () => {
-  const original = [die, characterA, characterB, characterC];
-  const movedDie = moveMacroDock(original, die, characterB, "after");
-  assert.deepEqual(movedDie, [characterA, characterB, die, characterC]);
-  assert.deepEqual(moveMacroDock(movedDie, characterC, characterA, "before"), [characterC, characterA, characterB, die]);
-  assert.deepEqual(moveMacroDock(movedDie, die, characterA, "before"), original);
-  assert.deepEqual(original, [die, characterA, characterB, characterC]);
+test("the pinned die cannot be dragged, targeted or crossed by a tray", () => {
+  const order = [die, characterA, characterB];
+  for (const placement of ["before", "after"]) {
+    assert.equal(moveMacroDock(order, die, characterB, placement), order);
+    assert.equal(moveMacroDock(order, characterA, die, placement), order);
+  }
+  const moved = moveMacroDock(order, characterB, characterA, "before");
+  assert.deepEqual(moved, [die, characterB, characterA]);
+  assert.deepEqual(moveMacroDock(moved, characterB, characterA, "after"), order);
+  assert.deepEqual(order, [die, characterA, characterB]);
 });
 
-test("the default die stays on the right as new trays join in opening order", () => {
-  const first = mergeMacroDockOrder(readMacroDockOrder(null), [die, characterB]);
-  assert.deepEqual(first, [characterB, die]);
-  const next = mergeMacroDockOrder(first, [die, characterB, characterA, characterA]);
-  assert.deepEqual(next, [characterB, characterA, die]);
-  assert.deepEqual(first, [characterB, die]);
-  const closed = mergeMacroDockOrder(next, [die, characterA]);
-  assert.deepEqual(mergeMacroDockOrder(closed, [die, characterA, characterB]), next);
-});
-
-test("adding a tray keeps explicitly leading and intermediate die positions", () => {
-  for (const order of [[die, characterB, characterA], [characterB, die, characterA]]) {
-    assert.deepEqual(mergeMacroDockOrder(order, [die, characterA, characterC]),
-      [...order, characterC]);
+test("old die positions normalize without changing the order of the characters", () => {
+  for (const order of [
+    [characterB, characterA],
+    [die, characterB, characterA],
+    [characterB, die, characterA],
+    [characterB, characterA, die],
+  ]) {
+    assert.deepEqual(readMacroDockOrder({ macroDockOrder: order }), [die, characterB, characterA]);
+    assert.deepEqual(mergeMacroDockOrder(order, [die, characterA, characterC, characterC]),
+      [die, characterB, characterA, characterC]);
   }
 });
 
-test("closing and reopening a character preserves its place after saving and reloading", () => {
-  const saved = JSON.parse(JSON.stringify({
-    version: 4,
-    macroDockOrder: [characterA, die, characterB],
-  }));
-  const restored = readMacroDockOrder(saved);
-  const closed = mergeMacroDockOrder(restored, [die, characterB]);
-  const reordered = moveMacroDock(closed, characterB, die, "before");
-  assert.deepEqual(mergeMacroDockOrder(reordered, [die, characterA, characterB, characterC]),
-    [characterA, characterB, characterC, die]);
+test("characters open to the right of the die and keep their slot when reopened", () => {
+  const first = mergeMacroDockOrder(readMacroDockOrder(null), [characterB]);
+  const next = mergeMacroDockOrder(first, [die, characterB, characterA, characterA]);
+  assert.deepEqual(first, [die, characterB]);
+  assert.deepEqual(next, [die, characterB, characterA]);
+  const restored = readMacroDockOrder(JSON.parse(JSON.stringify({ version: 4, macroDockOrder: next })));
+  const closed = mergeMacroDockOrder(restored, [die, characterA, characterC]);
+  assert.deepEqual(mergeMacroDockOrder(closed, [die, characterA, characterB, characterC]),
+    [die, characterB, characterA, characterC]);
 });
 
 test("only overflowing tracks need navigation, including compressed and mixed trays", () => {
@@ -79,5 +77,5 @@ test("self drops and unknown sources or targets do not alter saved positions", (
   const order = [characterA, die, characterB];
   assert.equal(moveMacroDock(order, die, die, "after"), order);
   assert.equal(moveMacroDock(order, "missing", characterA, "before"), order);
-  assert.equal(moveMacroDock(order, die, "missing", "after"), order);
+  assert.equal(moveMacroDock(order, characterB, "missing", "after"), order);
 });

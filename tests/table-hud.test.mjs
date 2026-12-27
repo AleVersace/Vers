@@ -148,13 +148,13 @@ const { QuickDieCount } = component("QuickDieCount");
 const { TurnOrder, TableHeader } = component("TableHeader");
 const { MacroDockRow } = component("../MacroDockRow");
 
-test("the quick die stays outside the scrolling trays, including custom positions", () => {
+test("the quick die always precedes one scrolling lane, even with legacy positions", () => {
   const die = "quick-die";
   const a = "character:a";
   const b = "character:b";
-  const row = (order, visible, compact = false) => {
+  const row = (order, visible) => {
     const markup = renderToStaticMarkup(element(MacroDockRow, {
-      order, compact, dockRef: { current: null },
+      order, dockRef: { current: null },
     }, [die, ...visible].map((id) =>
       element("aside", { key: id, "data-macro-dock-id": id }, id === die ? "D" : id.slice(-1)),
     )));
@@ -162,12 +162,12 @@ test("the quick die stays outside the scrolling trays, including custom position
       .replace(/<div class="macro-dock-track">(.*?)<\/div>/g, "[$1]")
       .replace(/<[^>]+>/g, "");
   };
-  assert.equal(row([die], []), "[]D");
-  assert.equal(row([die], [a, b]), "[ab]D");
+  assert.equal(row([die], []), "D[]");
+  assert.equal(row([die], [a, b]), "D[ab]");
   assert.equal(row([die, b, a], [a, b]), "D[ba]");
-  assert.equal(row([a, die, b], [a, b]), "[a]D[b]");
-  assert.equal(row([a, die, b], [b]), "[]D[b]");
-  assert.equal(row([a, die, b], [b, a], true), "[ab]D");
+  assert.equal(row([a, die, b], [a, b]), "D[ab]");
+  assert.equal(row([a, die, b], [b]), "D[b]");
+  assert.equal(row([a, b, die], [b, a]), "D[ab]");
 });
 
 test("the number of dice is directly editable between bounded step buttons", () => {

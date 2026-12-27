@@ -1770,6 +1770,9 @@ export function VersTable({
   const [quickDieMode, setQuickDieMode] = useState<MacroRollMode>("normal");
   const quickDieFormula = quickDiceFormula(quickDieSides, quickDieCount);
   const [quickDieCollapsed, setQuickDieCollapsed] = useState(false);
+  const quickDieToggleLabel = quickDieCollapsed
+    ? t("Espandi {p0}", { p0: t("Dado rapido") })
+    : t("Comprimi {p0}", { p0: t("Dado rapido") });
   const [quickDiePickerOpen, setQuickDiePickerOpen] = useState(false);
   const [macroDockOrder, setMacroDockOrder] = useState<string[]>([QUICK_DIE_DOCK_ID]);
   const [{ zoom, pan }, setViewport] = useState({
@@ -9288,23 +9291,6 @@ export function VersTable({
       )}
 
       <section className="board-stage">
-        <CharacterCard
-          token={selectedToken}
-          showStats={canViewSelectedTokenStats}
-          sheetVitals={sheetVitals}
-          onOpen={() => openPanel(selectedToken ? "token" : "characters-list")}
-          macros={
-            selectedTokenCharacter &&
-            (selectedTokenCharacter.owner_user_id === user.uid ||
-              (hasMasterAccess && selectedTokenCharacter.kind === "npc")) &&
-            !openMacroCharacterIds.includes(selectedTokenCharacter.id)
-              ? {
-                  name: selectedTokenCharacter.name,
-                  open: () => toggleCharacterMacros(selectedTokenCharacter),
-                }
-              : undefined
-          }
-        />
         {macroRollResult && (
           <div
             key={macroRollResult.rollId}
@@ -9349,204 +9335,222 @@ export function VersTable({
             )}
           </div>
         )}
-        <MacroDockRow
-          dockRef={macroDockRef}
-          compact={compact}
-          order={macroDockOrder}
-          onOrderChange={updateMacroDockOrder}
-          onReorderStart={closeMenusForDockReorder}
-        >
-          <aside
-            ref={quickDieDockRef}
-            data-macro-dock-id={QUICK_DIE_DOCK_ID}
-            className={`macro-dock quick-die-dock ${
-              quickDieCollapsed ? "collapsed" : ""
-            }`}
-            aria-label={t("Dado rapido")}
+        <div className="v-dock-row">
+          <CharacterCard
+            token={selectedToken}
+            showStats={canViewSelectedTokenStats}
+            sheetVitals={sheetVitals}
+            onOpen={() => openPanel(selectedToken ? "token" : "characters-list")}
+            macros={
+              selectedTokenCharacter &&
+              (selectedTokenCharacter.owner_user_id === user.uid ||
+                (hasMasterAccess && selectedTokenCharacter.kind === "npc")) &&
+              !openMacroCharacterIds.includes(selectedTokenCharacter.id)
+                ? {
+                    name: selectedTokenCharacter.name,
+                    open: () => toggleCharacterMacros(selectedTokenCharacter),
+                  }
+                : undefined
+            }
+          />
+          <MacroDockRow
+            dockRef={macroDockRef}
+            order={macroDockOrder}
+            onOrderChange={updateMacroDockOrder}
+            onReorderStart={closeMenusForDockReorder}
           >
-            <button
-              type="button"
-              className="macro-dock-heading"
-              draggable
-              onClick={() => {
-                setQuickDieCollapsed((collapsed) => !collapsed);
-                setQuickDiePickerOpen(false);
-              }}
-              title={t("{p0} dado rapido · trascina per riordinare (Alt + frecce)", { p0: quickDieCollapsed ? t("Espandi") : t("Comprimi") })}
-              aria-expanded={!quickDieCollapsed}
+            <aside
+              ref={quickDieDockRef}
+              data-macro-dock-id={QUICK_DIE_DOCK_ID}
+              className={`macro-dock quick-die-dock ${
+                quickDieCollapsed ? "collapsed" : ""
+              }`}
+              aria-label={t("Dado rapido")}
             >
-              <strong>{t("Dado")}</strong>
-              <span aria-hidden="true">{quickDieCollapsed ? "＋" : "−"}</span>
-            </button>
-
-            {!quickDieCollapsed && (
-              <div className="quick-die-body">
-                <div className="macro-diamond-wrap">
-                  <button
-                    type="button"
-                    className={`macro-diamond quick-die ${
-                      quickDiePickerOpen ? "active" : ""
-                    }`}
-                    data-sides={quickDieSides}
-                    onClick={rollQuickDie}
-                    onPointerDown={(event) => {
-                      if (event.button === 2) event.stopPropagation();
-                    }}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setMacroMenu(null);
-                      setQuickDiePickerOpen((open) => !open);
-                    }}
-                    title={t("{p0}{p1} · click per tirare, destro per configurare il tiro", { p0: quickDieFormula, p1: quickDieMode !== "normal" ? ` · ${quickDieMode.toUpperCase()}` : "" })}
-                    aria-label={t("Tira {p0}{p1}", { p0: quickDieFormula, p1: quickDieMode === "adv" ? t(" con vantaggio") : quickDieMode === "dis" ? t(" con svantaggio") : "" })}
-                    aria-haspopup="menu"
-                    aria-expanded={quickDiePickerOpen}
-                  >
-                    <span>{t("D")}{quickDieSides}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="v-die-label"
-                    title={t("Configura il dado rapido")}
-                    aria-haspopup="menu"
-                    aria-expanded={quickDiePickerOpen}
-                    onClick={() => {
-                      setMacroMenu(null);
-                      setCategoryMenu(null);
-                      setQuickDiePickerOpen((open) => !open);
-                    }}
-                  >
-                    {quickDieFormula}<TableIcon name="up" size={12} />
-                  </button>
-                  {quickDieCount > 1 && (
-                    <span className="quick-die-count-badge" aria-hidden="true">
-                      ×{quickDieCount}
-                    </span>
-                  )}
-                  <MacroRollModeBadge mode={quickDieMode} />
-                  {quickDiePickerOpen && (
-                    <div className="quick-die-menu" role="menu">
-                      <strong>{t("Dado rapido")}</strong>
-                      <small>{quickDieFormula}{t(" · configura il tiro al volo.")}</small>
-                      <QuickDieCount count={quickDieCount} onChange={chooseQuickDieCount} />
-                      <div className="quick-die-presets">
-                        {QUICK_DIE_PRESETS.map((sides) => (
-                          <button
-                            type="button"
-                            className={quickDieSides === sides ? "active" : ""}
-                            key={sides}
-                            onClick={() => chooseQuickDie(sides, false)}
-                          >{t("d")}{sides}
-                          </button>
-                        ))}
-                      </div>
-                      <form
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          chooseQuickDie(quickDieInput);
-                        }}
-                      >
-                        <label htmlFor="quick-die-custom">{t("Facce personalizzate")}</label>
-                        <div>
-                          <span>{t("d")}</span>
-                          <input
-                            id="quick-die-custom"
-                            type="number"
-                            min="2"
-                            max="10000"
-                            value={quickDieInput}
-                            onChange={(event) =>
-                              setQuickDieInput(event.target.value)
-                            }
-                          />
-                          <button type="submit">{t("Imposta")}</button>
-                        </div>
-                      </form>
-                      <MacroRollModeOptions
-                        mode={quickDieMode}
-                        onChange={setQuickDieMode}
-                        includeBonusHint={false}
-                      />
-                      <button
-                        type="button"
-                        className="quick-die-roll-button"
-                        onClick={rollQuickDie}
-                      >{t("Tira ")}{quickDieFormula}{quickDieMode !== "normal" ? ` · ${quickDieMode.toUpperCase()}` : ""}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </aside>
-
-          {openMacroCharacters.map((character) => {
-            const collapsed = collapsedMacroCharacterIds.includes(
-              character.id,
-            );
-            const { uncategorized, sections } = macroSectionsForCharacter(
-              character.id,
-            );
-            return (
-              <aside
-                data-macro-dock-id={characterMacroDockId(character.id)}
-                className={`macro-dock ${collapsed ? "collapsed" : ""}`}
-                aria-label={t("Macro di {p0}", { p0: character.name })}
-                key={character.id}
+              <button
+                type="button"
+                className="macro-dock-heading"
+                onClick={() => {
+                  setQuickDieCollapsed((collapsed) => !collapsed);
+                  setQuickDiePickerOpen(false);
+                }}
+                title={quickDieToggleLabel}
+                aria-label={quickDieToggleLabel}
+                aria-expanded={!quickDieCollapsed}
               >
-                <div className="v-row-top">
-                  <button
-                    type="button"
-                    className="macro-dock-heading"
-                    draggable
-                    onClick={() => toggleMacroColumn(character.id)}
-                    title={t("{p0} macro di {p1} · trascina per riordinare (Alt + frecce)", { p0: collapsed ? t("Espandi") : t("Comprimi"), p1: character.name })}
-                    aria-label={t("Macro di {p0}", { p0: character.name })}
-                    aria-expanded={!collapsed}
-                  >
-                    <strong>{character.name}</strong>
-                    <span aria-hidden="true">{collapsed ? "＋" : "−"}</span>
-                  </button>
-                </div>
+                <strong>{t("Dado")}</strong>
+                <span aria-hidden="true">{quickDieCollapsed ? "＋" : "−"}</span>
+              </button>
 
-                {!collapsed && (
-                  <MacroTray
-                    character={character.name}
-                    uncategorized={uncategorized}
-                    sections={sections}
-                    expanded={expandedMacroCategoryIds}
-                    editing={!!categoryEditor}
-                    dragType={MACRO_DRAG_MIME}
-                    toggleCategory={toggleCategoryCollapsed}
-                    reveal={revealMacro?.characterId === character.id ? revealMacro : null}
-                    renderMacro={(macro) => renderMacroDiamond(macro, "board")}
-                    renderHeading={(category, index, count, tab) =>
-                      renderCategoryDivider(category, "board", index, sections.length, count, tab)
-                    }
-                    onCloseMenus={closeMenusForDockReorder}
-                    creatingSection={
-                      categoryEditor?.characterId === character.id &&
-                      categoryEditor.source === "board" && categoryEditor.categoryId === null
-                    }
-                    createButton={
-                      <button
-                        type="button"
-                        className="macro-diamond add v-new"
-                        onClick={() => openMacroCreator(character)}
-                        title={t("Nuova macro per {p0}", { p0: character.name })}
-                        aria-label={t("Nuova macro per {p0}", { p0: character.name })}
-                      >
-                        <span><TableIcon name="plus" size={15}/>{t("Nuova macro")}</span>
-                      </button>
-                    }
-                    sectionControl={renderCategoryAddControl(character, "board")}
-                  />
-                )}
-              </aside>
-            );
-          })}
-        </MacroDockRow>
+              {!quickDieCollapsed && (
+                <div className="quick-die-body">
+                  <div className="macro-diamond-wrap">
+                    <button
+                      type="button"
+                      className={`macro-diamond quick-die ${
+                        quickDiePickerOpen ? "active" : ""
+                      }`}
+                      data-sides={quickDieSides}
+                      onClick={rollQuickDie}
+                      onPointerDown={(event) => {
+                        if (event.button === 2) event.stopPropagation();
+                      }}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setMacroMenu(null);
+                        setQuickDiePickerOpen((open) => !open);
+                      }}
+                      title={t("{p0}{p1} · click per tirare, destro per configurare il tiro", { p0: quickDieFormula, p1: quickDieMode !== "normal" ? ` · ${quickDieMode.toUpperCase()}` : "" })}
+                      aria-label={t("Tira {p0}{p1}", { p0: quickDieFormula, p1: quickDieMode === "adv" ? t(" con vantaggio") : quickDieMode === "dis" ? t(" con svantaggio") : "" })}
+                      aria-haspopup="menu"
+                      aria-expanded={quickDiePickerOpen}
+                    >
+                      <span>{t("D")}{quickDieSides}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="v-die-label"
+                      title={t("Configura il dado rapido")}
+                      aria-haspopup="menu"
+                      aria-expanded={quickDiePickerOpen}
+                      onClick={() => {
+                        setMacroMenu(null);
+                        setCategoryMenu(null);
+                        setQuickDiePickerOpen((open) => !open);
+                      }}
+                    >
+                      {quickDieFormula}<TableIcon name="up" size={12} />
+                    </button>
+                    {quickDieCount > 1 && (
+                      <span className="quick-die-count-badge" aria-hidden="true">
+                        ×{quickDieCount}
+                      </span>
+                    )}
+                    <MacroRollModeBadge mode={quickDieMode} />
+                    {quickDiePickerOpen && (
+                      <div className="quick-die-menu" role="menu">
+                        <strong>{t("Dado rapido")}</strong>
+                        <small>{quickDieFormula}{t(" · configura il tiro al volo.")}</small>
+                        <QuickDieCount count={quickDieCount} onChange={chooseQuickDieCount} />
+                        <div className="quick-die-presets">
+                          {QUICK_DIE_PRESETS.map((sides) => (
+                            <button
+                              type="button"
+                              className={quickDieSides === sides ? "active" : ""}
+                              key={sides}
+                              onClick={() => chooseQuickDie(sides, false)}
+                            >{t("d")}{sides}
+                            </button>
+                          ))}
+                        </div>
+                        <form
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            chooseQuickDie(quickDieInput);
+                          }}
+                        >
+                          <label htmlFor="quick-die-custom">{t("Facce personalizzate")}</label>
+                          <div>
+                            <span>{t("d")}</span>
+                            <input
+                              id="quick-die-custom"
+                              type="number"
+                              min="2"
+                              max="10000"
+                              value={quickDieInput}
+                              onChange={(event) =>
+                                setQuickDieInput(event.target.value)
+                              }
+                            />
+                            <button type="submit">{t("Imposta")}</button>
+                          </div>
+                        </form>
+                        <MacroRollModeOptions
+                          mode={quickDieMode}
+                          onChange={setQuickDieMode}
+                          includeBonusHint={false}
+                        />
+                        <button
+                          type="button"
+                          className="quick-die-roll-button"
+                          onClick={rollQuickDie}
+                        >{t("Tira ")}{quickDieFormula}{quickDieMode !== "normal" ? ` · ${quickDieMode.toUpperCase()}` : ""}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </aside>
+
+            {openMacroCharacters.map((character) => {
+              const collapsed = collapsedMacroCharacterIds.includes(
+                character.id,
+              );
+              const { uncategorized, sections } = macroSectionsForCharacter(
+                character.id,
+              );
+              return (
+                <aside
+                  data-macro-dock-id={characterMacroDockId(character.id)}
+                  className={`macro-dock ${collapsed ? "collapsed" : ""}`}
+                  aria-label={t("Macro di {p0}", { p0: character.name })}
+                  key={character.id}
+                >
+                  <div className="v-row-top">
+                    <button
+                      type="button"
+                      className="macro-dock-heading"
+                      draggable
+                      onClick={() => toggleMacroColumn(character.id)}
+                      title={t("{p0} macro di {p1} · trascina per riordinare (Alt + frecce)", { p0: collapsed ? t("Espandi") : t("Comprimi"), p1: character.name })}
+                      aria-label={t("Macro di {p0}", { p0: character.name })}
+                      aria-expanded={!collapsed}
+                    >
+                      <strong>{character.name}</strong>
+                      <span aria-hidden="true">{collapsed ? "＋" : "−"}</span>
+                    </button>
+                  </div>
+
+                  {!collapsed && (
+                    <MacroTray
+                      character={character.name}
+                      uncategorized={uncategorized}
+                      sections={sections}
+                      expanded={expandedMacroCategoryIds}
+                      editing={!!categoryEditor}
+                      dragType={MACRO_DRAG_MIME}
+                      toggleCategory={toggleCategoryCollapsed}
+                      reveal={revealMacro?.characterId === character.id ? revealMacro : null}
+                      renderMacro={(macro) => renderMacroDiamond(macro, "board")}
+                      renderHeading={(category, index, count, tab) =>
+                        renderCategoryDivider(category, "board", index, sections.length, count, tab)
+                      }
+                      onCloseMenus={closeMenusForDockReorder}
+                      creatingSection={
+                        categoryEditor?.characterId === character.id &&
+                        categoryEditor.source === "board" && categoryEditor.categoryId === null
+                      }
+                      createButton={
+                        <button
+                          type="button"
+                          className="macro-diamond add v-new"
+                          onClick={() => openMacroCreator(character)}
+                          title={t("Nuova macro per {p0}", { p0: character.name })}
+                          aria-label={t("Nuova macro per {p0}", { p0: character.name })}
+                        >
+                          <span><TableIcon name="plus" size={15}/>{t("Nuova macro")}</span>
+                        </button>
+                      }
+                      sectionControl={renderCategoryAddControl(character, "board")}
+                    />
+                  )}
+                </aside>
+              );
+            })}
+          </MacroDockRow>
+        </div>
 
         <div className="floating-toolbar">
           {TOOLBAR.filter(

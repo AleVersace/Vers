@@ -111,11 +111,12 @@ export function CharacterCard({
         <button
           type="button"
           className="v-summon"
+          aria-label={t("Macro di {p0}", { p0: macros.name })}
           onClick={macros.open}
           title={t("Macro di {p0}", { p0: macros.name })}
         >
           <TableIcon name="dice" size={17} />
-          {t("Macro")}
+          <span>{t("Macro")}</span>
         </button>
       )}
     </div>

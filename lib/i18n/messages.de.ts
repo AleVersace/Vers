@@ -500,7 +500,6 @@ export const german: Record<string, string> = {
   "Modifica {p0}": "{p0} bearbeiten",
   "Elimina {p0}": "{p0} löschen",
   "Elimina asset {p0}": "Material {p0} löschen",
-  "{p0} dado rapido · trascina per riordinare (Alt + frecce)": "Schnellwürfel: {p0} · ziehen zum Sortieren (Alt + Pfeiltasten)",
   "{p0}{p1} · click per tirare, destro per configurare il tiro": "{p0}{p1} · klicken zum Würfeln, Rechtsklick zum Einstellen",
   "Tira {p0}{p1}": "{p0}{p1} würfeln",
   "{p0} macro di {p1} · trascina per riordinare (Alt + frecce)": "Makros von {p1}: {p0} · ziehen zum Sortieren (Alt + Pfeiltasten)",

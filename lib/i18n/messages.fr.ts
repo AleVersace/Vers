@@ -500,7 +500,6 @@ export const french: Record<string, string> = {
   "Modifica {p0}": "Modifier {p0}",
   "Elimina {p0}": "Supprimer {p0}",
   "Elimina asset {p0}": "Supprimer la ressource {p0}",
-  "{p0} dado rapido · trascina per riordinare (Alt + frecce)": "{p0} les dés rapides · faites glisser pour réorganiser (Alt + flèches)",
   "{p0}{p1} · click per tirare, destro per configurare il tiro": "{p0}{p1} · cliquer pour lancer, clic droit pour configurer",
   "Tira {p0}{p1}": "Lancer {p0}{p1}",
   "{p0} macro di {p1} · trascina per riordinare (Alt + frecce)": "{p0} les macros de {p1} · faites glisser pour réorganiser (Alt + flèches)",
