@@ -1,44 +1,42 @@
-# Vers
+<h1 align="center"><img src="docs/assets/vers-cover.webp" width="100%" alt="Vers"></h1>
 
-Un tavolo virtuale open source e opinionated, con mappe, token e tiri riutilizzabili.
+<p align="center">
+  <strong>Il tavolo virtuale open source per il tuo gruppo di gioco di ruolo.</strong><br>
+  <a href="docs/DEPLOYMENT.md">Configura un tavolo</a> ·
+  <a href="docs/TRAILER.md#italiano">Guarda il trailer · 45 s</a> ·
+  <a href="docs/SHOWCASE.it.md">Esplora il tavolo</a> ·
+  <a href="https://aleversace.itch.io/vers">Demo nel browser</a> ·
+  <a href="README.md">English</a>
+</p>
 
-**[Prova la demo nel browser su itch.io](https://aleversace.itch.io/vers)** — senza account.
-Salva Attacco: d20 + 5 o Danni: 2d6 + 3 come macro, cioè un pulsante
-riutilizzabile, e tira con un clic. Prova mappe e token sulla griglia con dati fittizi.
-La demo funziona separatamente in ogni browser e si azzera ricaricando: non ha
-multiplayer né salvataggi delle sessioni. Il relativo codice sorgente è scaricabile
-dalla pagina della demo. È separata dall'installazione personale del manutentore.
+[![Il turno passa a Orin all’Osservatorio d’ambra. Sopra la mappa si vede l’ordine di iniziativa. In basso ci sono il ritratto di Lyra, il dado e le sue macro.](docs/assets/table-it.webp)](docs/SHOWCASE.it.md)
 
-**[Configura il tuo tavolo](docs/DEPLOYMENT.md)** · [English](README.md)
-
-**[Showcase video](docs/SHOWCASE.it.md)** — parti dalla guida completa, poi
-esplora un breve video per ogni funzionalità. [Vers su YouTube](https://www.youtube.com/@VersTabletop).
-
-**Guarda il trailer · 45 secondi · Italiano**
-
-https://github.com/user-attachments/assets/67abd757-3dd7-4c67-9774-e090eb92ebca
-
-**Scarica i video originali Full HD:** [Italiano (MP4)](https://github.com/AleVersace/Vers/releases/download/trailer-v2/vers-trailer-v2-it-1080p.mp4) · [English (MP4)](https://github.com/AleVersace/Vers/releases/download/trailer-v2/vers-trailer-v2-en-1080p.mp4) · [Crediti e dettagli](docs/TRAILER.md)
-
-Musica: “Pathfinder” di Scott Buckley · CC BY 4.0. [Crediti e licenza](docs/TRAILER.md#music-credit-and-permission).
+**Gioca lo scontro sulla mappa.** Sposta un token, misura la distanza e
+tira i danni con una macro. Tutto il gruppo può consultare il risultato.
+Quando il master avanza di un turno, un filo di luce collega i ritratti
+e un astrolabio indica il prossimo token.
 
 <details>
-<summary>Illustrazione di copertina</summary>
+<summary>Riproduci il trailer in italiano · 45 secondi</summary>
 
-![Illustrazione di Vers: una mappa tattica con linee dorate, token circolari e un dado a venti facce.](docs/assets/vers-cover.webp)
+https://github.com/user-attachments/assets/b53b2a65-285c-4566-b3d8-9401e8d765d6
+
+[Scarica in Full HD](https://github.com/AleVersace/Vers/releases/download/trailer-v3/vers-trailer-v3-it-1080p.mp4) · [Versione inglese e crediti](docs/TRAILER.md#english) · [Videoguide precedenti](docs/SHOWCASE.it.md#archivio-video)
 
 </details>
 
-Vers è un **tavolo virtuale opinionated** per giocare a molti giochi di ruolo
-che hanno bisogno di mappe, misure, token e dadi condivisi. Offre strumenti
-pratici per gestire il tavolo senza imporre il regolamento di un singolo gioco.
+**[Prova la demo su itch.io](https://aleversace.itch.io/vers)** con mappe
+e personaggi di esempio. Salva un attacco come `d20 + 5` e tiralo con un clic.
+La demo usa un’interfaccia precedente, funziona in un solo browser senza
+account e si azzera quando ricarichi la pagina. Puoi scaricarne i sorgenti
+dalla stessa pagina. Per giocare in gruppo e salvare le campagne,
+[configura il tuo tavolo](docs/DEPLOYMENT.md).
 
-Lo sviluppo secondo il mio modo di giocare: implemento le cose come piacciono a
-me, cercando interazioni funzionali che velocizzino la sessione e richiedano poca
-preparazione. Scelgo le funzionalità con questo criterio, evitando di rendere
-complicate operazioni che al tavolo dovrebbero essere semplici.
+## Gli elementi distintivi
 
-### Gli elementi distintivi
+Ho costruito Vers attorno al mio modo di gestire le partite. Tengo a portata
+di mano i comandi che uso a ogni turno e apro i dettagli di un tiro, di un
+token o di una scena quando mi servono.
 
 - **Tiri con un clic:** salva attacchi, danni e altri tiri ricorrenti come
   pulsanti macro riutilizzabili. Aggiungi bonus temporanei, usa ADV/DIS e
@@ -61,8 +59,9 @@ complicate operazioni che al tavolo dovrebbero essere semplici.
 - **HUD personale.** Dal menu **Master** o **Giocatore** apri **Aspetto HUD**
   per provare le dodici finiture direttamente sul tavolo. **Salva aspetto**
   memorizza la scelta sul tuo profilo. **Esc** ripristina la finitura precedente.
-  La scelta della campagna, i caricamenti e il cambio turno riprendono i colori
-  del tuo profilo. Prima dell’accesso Vers usa l’ultima finitura confermata
+  La scelta della campagna, i caricamenti, il cambio turno e l’icona della
+  scheda del browser riprendono i colori del tuo profilo.
+  Prima dell’accesso Vers usa l’ultima finitura confermata
   in questo browser. Per questa schermata conserva solo il nome della finitura
   e al primo accesso usa Cattedrale.
 - **Controlli a portata di mano:** il dettaglio del token resta selezionato mentre

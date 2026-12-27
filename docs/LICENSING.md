@@ -23,9 +23,11 @@ accepted under 0BSD as described in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - The table bundles Latin subsets of Cinzel and Spectral under the
   [SIL Open Font License 1.1](../public/table/OFL.txt). Keep this notice with
   the fonts when redistributing them.
-- The trailer soundtrack remains CC BY 4.0 and requires attribution. See the
-  [trailer credits](TRAILER.md). Relicensing the application does not relicense
-  third-party music or artwork.
+- The [current trailer](TRAILER.md) uses an original score composed for Vers.
+  The earlier V2 trailer uses “Pathfinder” by Scott Buckley under CC BY 4.0.
+  Preserve the [V2 music credit](TRAILER.md#music-credit-and-permission) when
+  sharing that version. See [artwork sources](assets/README.md) for the
+  public-domain portraits in the current screenshots and videos.
 - User-uploaded maps, tokens, artwork and campaign data are not licensed by
   this repository. Obtain permission from their respective rights holders.
 - A software license grants no access to the maintainer's private installation,

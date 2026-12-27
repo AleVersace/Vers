@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { t } from "@/lib/i18n/store";
+import { versIcon } from "@/lib/vers/vers-icon";
 import {
   DEFAULT_HUD_THEME,
   HUD_THEME_IDS,
@@ -30,6 +31,18 @@ export function hudPaint(theme: HudThemeId) {
 // Re-light just the decorative artwork. A filter on the table itself would
 // also recolor portraits, fog, damage types and player-supplied maps.
 export const HudMetal = memo(function HudMetal({ theme }: { theme: HudThemeId }) {
+  useEffect(() => {
+    // Keep Next's static icons for first paint, bookmarks and unsupported browsers.
+    if (theme === DEFAULT_HUD_THEME) return;
+    const icon = document.createElement("link");
+    icon.rel = "icon";
+    icon.type = "image/svg+xml";
+    icon.sizes.add("any");
+    icon.href = `data:image/svg+xml,${encodeURIComponent(versIcon(theme))}`;
+    document.head.append(icon);
+    return () => icon.remove();
+  }, [theme]);
+
   if (theme === DEFAULT_HUD_THEME) return null;
   const [red, green, blue] = paletteChannels(HUD_THEMES[theme].palette);
   return (
