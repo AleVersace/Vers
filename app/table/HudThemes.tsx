@@ -23,7 +23,7 @@ export function hudPaint(theme: HudThemeId) {
     "--hud-metal": metal,
     "--hud-light": light,
     "--hud-pearl": pearl,
-    "--hud-finish": `url("#vers-metal-${theme}")`,
+    "--hud-finish": theme === DEFAULT_HUD_THEME ? "none" : `url("#vers-metal-${theme}")`,
   } as CSSProperties;
 }
 

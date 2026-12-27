@@ -77,10 +77,6 @@ textarea:focus-visible {
   background-clip: padding-box;
 }
 
-.gate-state h1,
-.campaign-gate h1,
-.campaign-copy strong,
-.empty-campaigns h2,
 .active-scene-heading strong,
 .scene-card strong,
 .board-empty-state strong,
@@ -95,45 +91,16 @@ textarea:focus-visible {
   font-family: var(--font-geist-sans), Arial, sans-serif;
 }
 
-/* Access and campaign selection */
-
-.gate-shell {
-  min-height: 100dvh;
-  background:
-    radial-gradient(circle at 50% 15%, rgba(215, 161, 93, 0.07), transparent 34%),
-    #0d0e0d;
-}
-
-.gate-shell::before,
-.gate-ambient {
-  display: none;
-}
-
-.gate-panel {
-  width: min(820px, calc(100vw - 48px));
-  min-height: min(640px, calc(100vh - 64px));
-  margin: 32px auto;
-  padding: 32px 42px 40px;
-  border-color: var(--line-strong);
-  border-radius: var(--radius-lg);
-  background: rgba(22, 23, 21, 0.97);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.36);
-  backdrop-filter: none;
-}
-
-.gate-brand,
 .table-brand {
   gap: 12px;
 }
 
-.gate-brand strong,
 .table-brand strong {
   font-size: 15px;
   font-weight: 750;
   letter-spacing: 0.14em;
 }
 
-.gate-brand small,
 .table-brand small {
   color: var(--muted);
   font-size: 12px;
@@ -164,155 +131,8 @@ textarea:focus-visible {
   font-size: 15px;
 }
 
-.gate-state {
-  width: min(520px, 100%);
-}
-
-.gate-state h1,
-.campaign-gate h1 {
-  margin: 14px 0 13px;
-  font-size: clamp(34px, 5vw, 46px);
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.035em;
-}
-
-.gate-state p {
-  max-width: 470px;
-  margin-bottom: 26px;
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1.6;
-}
-
-.gate-kicker {
-  color: var(--gold);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-}
-
-.gate-state .gate-note,
-.gate-error {
-  font-size: 13px !important;
-}
-
-.google-button,
-.primary-button {
-  min-width: 244px;
-  min-height: 48px;
-  border-radius: 8px;
-  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.2);
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.google-button:hover,
-.primary-button:hover {
-  filter: brightness(1.06);
-}
-
 .text-button {
   border-radius: 7px;
-  font-size: 14px;
-}
-
-.campaign-gate {
-  padding-top: 28px;
-}
-
-.campaign-gate-heading {
-  align-items: center;
-  margin-bottom: 24px;
-}
-
-.campaign-gate h1 {
-  margin-top: 8px;
-  font-size: 36px;
-}
-
-.account-chip {
-  max-width: 290px;
-  padding: 8px 11px;
-  border-color: var(--line-strong);
-  border-radius: 9px;
-  background: var(--panel-2);
-}
-
-.account-chip:hover {
-  border-color: rgba(215, 161, 93, 0.5);
-  background: var(--panel-3);
-}
-
-.account-chip strong {
-  font-size: 13px;
-}
-
-.account-chip small {
-  font-size: 11px;
-}
-
-.campaign-cards {
-  gap: 10px;
-}
-
-.campaign-card {
-  grid-template-columns: 42px minmax(0, 1fr) 28px;
-  min-height: 104px;
-  padding: 17px 20px;
-  border-color: var(--line-strong);
-  border-radius: 10px;
-  background: var(--panel-2);
-}
-
-.campaign-card:hover {
-  border-color: rgba(215, 161, 93, 0.55);
-  background: #24241f;
-  transform: translateY(-1px);
-}
-
-.campaign-number {
-  color: var(--faint);
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.campaign-copy {
-  gap: 4px;
-}
-
-.campaign-copy small {
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-}
-
-.campaign-copy strong {
-  font-size: 18px;
-  font-weight: 650;
-}
-
-.campaign-copy p {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.campaign-arrow {
-  font-size: 20px;
-}
-
-.empty-campaigns {
-  border-radius: 10px;
-}
-
-.empty-campaigns h2 {
-  font-size: 20px;
-  font-weight: 650;
-}
-
-.empty-campaigns p {
   font-size: 14px;
 }
 
@@ -5386,27 +5206,6 @@ textarea:focus-visible {
 }
 
 @media (max-width: 760px) {
-  .gate-panel {
-    width: calc(100vw - 20px);
-    min-height: calc(100dvh - 20px);
-    margin: 10px;
-    padding: 24px 20px;
-  }
-
-  .gate-state h1,
-  .campaign-gate h1 {
-    font-size: 32px;
-  }
-
-  .campaign-gate-heading {
-    align-items: flex-start;
-  }
-
-  .campaign-card {
-    grid-template-columns: 30px minmax(0, 1fr) 20px;
-    padding: 15px;
-  }
-
   .vers-shell {
     grid-template:
       "top top top" 52px
@@ -5569,10 +5368,7 @@ body {
   font-size: 17px;
 }
 
-.gate-brand small,
 .table-brand small,
-.account-chip small,
-.campaign-copy small,
 .active-scene-heading span,
 .sync-pill,
 .scene-card small,
@@ -5597,7 +5393,6 @@ body {
   font-size: 13px;
 }
 
-.gate-kicker,
 .view-switch button,
 .rail-heading,
 .board-empty-state button,
@@ -5617,8 +5412,6 @@ body {
   font-size: 14px;
 }
 
-.account-chip strong,
-.campaign-copy p,
 .asset-card strong,
 .empty-assets strong,
 .board-empty-state small,
@@ -5638,16 +5431,6 @@ body {
   font-size: 16px;
 }
 
-.gate-state p {
-  font-size: 18px;
-}
-
-.google-button,
-.primary-button {
-  font-size: 17px;
-}
-
-.campaign-copy strong,
 .empty-detail strong,
 .token-profile input,
 .stat-grid input,
@@ -5659,14 +5442,6 @@ body {
 .board-empty-state strong,
 .character-creator-heading strong {
   font-size: 22px;
-}
-
-.gate-state h1 {
-  font-size: clamp(36px, 5vw, 48px);
-}
-
-.campaign-gate h1 {
-  font-size: 38px;
 }
 
 .floating-toolbar button small {
@@ -5705,14 +5480,6 @@ small {
 }
 
 /* The language switch stays available at sign-in and while playing. */
-.gate-utilities {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 18px;
-}
 .language-toggle {
   display: inline-flex;
   flex: 0 0 auto;

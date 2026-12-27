@@ -227,6 +227,26 @@ export function readHudTheme(layout: unknown): HudThemeId {
   return HUD_THEME_IDS.find((id) => id === layout.hudTheme) ?? DEFAULT_HUD_THEME;
 }
 
+// Before authentication we can remember a finish, never an identity or layout.
+// The signed-in account always reads its preference from its own profile.
+const LOGIN_THEME_KEY = "vers:login-theme";
+
+export function readLoginTheme(): HudThemeId {
+  try {
+    return readHudTheme({ hudTheme: window.localStorage.getItem(LOGIN_THEME_KEY) });
+  } catch {
+    return DEFAULT_HUD_THEME;
+  }
+}
+
+export function rememberLoginTheme(theme: HudThemeId) {
+  try {
+    window.localStorage.setItem(LOGIN_THEME_KEY, theme);
+  } catch {
+    // Private browsing may disable storage. The profile remains authoritative.
+  }
+}
+
 // feComponentTransfer expects each RGB channel as a table of numbers in [0,1].
 export function paletteChannels(palette: Palette) {
   return [1, 3, 5].map((offset) =>

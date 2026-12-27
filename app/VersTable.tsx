@@ -1,6 +1,7 @@
 "use client";
 
 import { LanguageToggle, useLanguage } from "./LanguageToggle";
+import { GateProgress, GateShell } from "./Gate";
 import { localizeRollBreakdown } from "@/lib/i18n/rolls";
 
 import { t, errorText, uiLocale, getLanguage } from "@/lib/i18n/store";
@@ -118,6 +119,8 @@ import type {
 
 interface VersTableProps {
   initialChoice: CampaignChoice;
+  initialHudTheme?: HudThemeId;
+  onHudThemeConfirmed?: (uid: string, theme: HudThemeId) => void;
   user: User;
   onBack: () => void;
   onLogout: () => void;
@@ -1679,6 +1682,8 @@ const rollDie = (sides: number) => {
 
 export function VersTable({
   initialChoice,
+  initialHudTheme = DEFAULT_HUD_THEME,
+  onHudThemeConfirmed,
   user,
   onBack,
   onLogout,
@@ -1803,7 +1808,7 @@ export function VersTable({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [hudTheme, setHudTheme] = useState<HudThemeId | null>(null);
   const [themePreview, setThemePreview] = useState<HudThemeId | null>(null);
-  const activeTheme = themePreview ?? hudTheme ?? DEFAULT_HUD_THEME;
+  const activeTheme = themePreview ?? hudTheme ?? initialHudTheme;
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileFirstName, setProfileFirstName] = useState("");
   const [profileLastName, setProfileLastName] = useState("");
@@ -2555,12 +2560,13 @@ export function VersTable({
           }
           break;
         }
+        if (savedThemeRef.current !== theme) onHudThemeConfirmed?.(user.uid, theme);
         savedThemeRef.current = theme;
       } while (floatingLayoutSavePendingRef.current);
     } finally {
       floatingLayoutSaveInFlightRef.current = false;
     }
-  }, [supabase, user.uid]);
+  }, [onHudThemeConfirmed, supabase, user.uid]);
 
   const saveFloatingPanelLayouts = useCallback(() => {
     if (floatingLayoutSaveTimerRef.current !== null) {
@@ -2732,9 +2738,10 @@ export function VersTable({
       const nextTheme = readHudTheme(profile.table_layout);
       hudThemeRef.current = savedThemeRef.current = nextTheme;
       setHudTheme(nextTheme);
+      onHudThemeConfirmed?.(user.uid, nextTheme);
       if (floatingLayoutSavePendingRef.current) void flushFloatingPanelLayouts();
     }
-  }, [flushFloatingPanelLayouts, supabase, user.displayName, user.email, user.uid]);
+  }, [flushFloatingPanelLayouts, onHudThemeConfirmed, supabase, user.displayName, user.email, user.uid]);
 
   const loadCharacterMacros = useCallback(async () => {
     const loadSequence = beginLatestLoad(characterMacrosLoadSequenceRef);
@@ -8671,11 +8678,9 @@ export function VersTable({
 
   if (loading) {
     return (
-      <main className="table-loading">
-        <span className="loader" />
-        <strong>{t("Preparo la scena…")}</strong>
-        <LanguageToggle />
-      </main>
+      <GateShell theme={activeTheme}>
+        <GateProgress title={t("Preparo la scena…")} />
+      </GateShell>
     );
   }
 

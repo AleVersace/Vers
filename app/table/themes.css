@@ -24,7 +24,7 @@
 }
 
 /* Cattedrale has no data-hud-theme and keeps its original artwork and colors. */
-.vers-shell.cattedrale[data-hud-theme] {
+:is(.vers-shell, .gate-shell).cattedrale[data-hud-theme] {
   --ink: var(--hud-pearl);
   --muted: color-mix(in srgb, var(--hud-pearl) 73%, var(--hud-enamel));
   --gold: var(--hud-metal);
@@ -63,6 +63,9 @@
 
 /* Keep filters on individual layers. A filter on a dock changes the containing
    block of its fixed popovers, and a filter on the portrait tints its image. */
+/* Between turns these canvases are cleared to 1x1. Skip the filter then,
+   especially for large groups and high map zoom. */
+.cattedrale[data-hud-theme] :is(.v-turn-thread, .v-turn-seal):not([width="1"]),
 .cattedrale[data-hud-theme] :is(.v-hero, .scene-rail, .detail-rail, .v-add-list):before,
 .cattedrale[data-hud-theme] .v-frame.gold:after,
 .cattedrale[data-hud-theme] :is(.macro-step, .v-party .v-summon, .v-banner .v-logo) {

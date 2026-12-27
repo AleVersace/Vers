@@ -1,0 +1,562 @@
+/* Entrance and campaign list. Only artwork uses the metalwork filter.
+   The controls, text and account portraits sit above those layers. */
+.gate-shell {
+  --gate-gutter: clamp(24px, 4vw, 72px);
+  --gate-shadow: 0 2px 6px var(--hud-ink);
+  --gate-rule: color-mix(in srgb, var(--gold) 42%, transparent);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--hud-ink);
+  color: var(--ink);
+  font-synthesis: none;
+  overflow-wrap: anywhere;
+}
+/* The static, pre-hydration loading screen has no browser preference yet. */
+.gate-shell[data-starting] {
+  filter: grayscale(1);
+}
+.gate-shell::before,
+.gate-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.gate-shell::before {
+  background: url("/table/vespers.webp") center center / cover no-repeat;
+  filter: var(--hud-finish);
+}
+.gate-shell::after {
+  background:
+    linear-gradient(#03020a70, transparent 20% 76%, #03020ab3),
+    radial-gradient(ellipse at center, #05030d93, transparent 71%);
+}
+.gate-shell :is(button, a, select):focus-visible {
+  outline: 2px solid var(--bright);
+  outline-offset: 3px;
+}
+.gate-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: clamp(18px, 3.6vh, 42px) var(--gate-gutter);
+  text-shadow: var(--gate-shadow);
+}
+.gate-brand {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+}
+.gate-brand strong {
+  font: 400 28px/1.1 var(--cap);
+  letter-spacing: .22em;
+  color: var(--bright);
+}
+.gate-brand small {
+  padding: 3px 0 3px 20px;
+  border-left: 1px solid var(--gate-rule);
+  color: var(--muted);
+  font: 400 16px/1.3 var(--serif);
+}
+.gate-shell .language-toggle {
+  border-radius: 3px;
+  border-color: var(--gate-rule);
+  background: color-mix(in srgb, var(--hud-ink) 76%, transparent);
+}
+.gate-shell :is(.language-select, .language-options button) {
+  border-radius: 2px;
+  background: transparent;
+  color: var(--muted);
+  font: 500 12px/1 var(--key);
+}
+.gate-shell .language-options button[aria-pressed="true"] {
+  color: var(--bright);
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1px var(--gate-rule);
+}
+.gate-shell .language-select {
+  color: var(--bright);
+}
+.gate-shell .language-select option {
+  background: var(--hud-ink);
+}
+.gate-panel {
+  align-self: center;
+  justify-self: center;
+  width: min(568px, 100% - var(--gate-gutter) * 2);
+  margin: 92px 0 36px;
+  position: relative;
+  isolation: isolate;
+  text-shadow: var(--gate-shadow);
+}
+.gate-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-image: var(--art-popup) 82 fill / 44px / 1px stretch;
+  filter: var(--hud-finish);
+  box-shadow: 0 18px 56px #05040a8c, 0 2px 8px #0009;
+  opacity: .965;
+}
+.gate-state {
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: center;
+  flex-direction: column;
+  padding: 99px 42px 54px;
+}
+.gate-seal {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 168px;
+  aspect-ratio: 1;
+  top: 0;
+  transform: translateY(-50%);
+  color: var(--gold);
+  filter: drop-shadow(0 3px 10px #020106aa);
+}
+.gate-seal::before,
+.gate-seal::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  filter: var(--hud-finish);
+}
+.gate-seal::before {
+  inset: 12%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #483046c9, #100c14 71%), var(--art-velvet);
+}
+.gate-seal::after {
+  inset: 21%;
+  background: var(--art-sigil) center / contain no-repeat;
+}
+.gate-seal svg {
+  position: absolute;
+  width: 100%;
+  overflow: visible;
+}
+.gate-kicker, .campaign-copy small {
+  color: var(--gold);
+  font: 400 12px/1.4 var(--cap);
+  letter-spacing: .16em;
+}
+.gate-state .gate-kicker {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+.gate-state .gate-kicker::before, .gate-state .gate-kicker::after {
+  content: "";
+  width: clamp(26px, 4vw, 58px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gate-rule));
+}
+.gate-state .gate-kicker::after {
+  transform: scaleX(-1);
+}
+.gate-panel h1 {
+  margin: 12px 0 0;
+  font: 400 clamp(31px, 3.1vw, 44px)/1.15 var(--title);
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.gate-panel p {
+  margin: 17px 0 0;
+  max-width: 39ch;
+  font: 400 19px/1.5 var(--serif);
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.gate-shell .text-button {
+  margin: 0;
+  background: transparent;
+  color: var(--muted);
+  text-underline-offset: 4px;
+  text-decoration-color: var(--gate-rule);
+  font: 400 13px/1.35 var(--key);
+}
+.gate-shell :is(.text-button:hover, .language-toggle button:hover) {
+  color: var(--bright);
+}
+.gate-state :is(.primary-button, .google-button) {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  align-items: center;
+  min-height: 54px;
+  margin-top: 32px;
+  padding: 12px 32px;
+  background: var(--tile);
+  border-radius: 4px;
+  color: var(--bright);
+  font: 500 16px/1.3 var(--key);
+  box-shadow: var(--shadow);
+}
+.gate-state :is(.primary-button, .google-button)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(80deg, #92738a29, #f8c98921, #92738a29), var(--art-cta) center/100% 100% no-repeat;
+  border: 1px solid #e0b67c99;
+  border-radius: inherit;
+  filter: var(--hud-finish);
+}
+.gate-state :is(.primary-button, .google-button):hover {
+  filter: brightness(1.2);
+}
+.google-button svg {
+  flex: none;
+  padding: 3px;
+  background: white;
+  border-radius: 50%;
+}
+.gate-state .text-button {
+  margin-top: 8px;
+}
+.gate-state .gate-error, .gate-kicker.danger {
+  color: #ffb3a5;
+}
+.gate-progress {
+  padding-bottom: 48px;
+}
+.gate-progress h1 {
+  font-size: clamp(26px, 2.4vw, 34px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gate-progress .gate-seal svg {
+    animation: gate-tick 18s linear infinite;
+  }
+}
+@keyframes gate-tick {
+  to { transform: rotate(1turn); }
+}
+.gate-panel:has(.campaign-gate) {
+  width: min(774px, 100% - var(--gate-gutter) * 2);
+  margin-block: 34px;
+}
+.campaign-gate {
+  padding: clamp(26px, 3.2vw, 50px);
+}
+.campaign-gate-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  margin-bottom: 28px;
+}
+.campaign-gate h1 {
+  margin-top: 6px;
+  font-size: clamp(29px, 2.5vw, 37px);
+}
+.account-chip {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 7px;
+  max-width: 35%;
+  min-width: 0;
+  background: transparent;
+  text-align: start;
+}
+.account-chip > :first-child {
+  width: 39px;
+  height: 39px;
+  flex: none;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--tile);
+  display: grid;
+  place-items: center;
+  font: 400 20px var(--title);
+  color: var(--bright);
+}
+.account-chip > :last-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.account-chip strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font: 500 14px/1.3 var(--key);
+}
+.account-chip small {
+  color: var(--gold);
+  font: 400 13px/1.3 var(--key);
+}
+.account-chip:hover small {
+  color: var(--bright);
+  text-decoration: underline;
+}
+.campaign-cards {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
+}
+.campaign-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 24px;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  border-radius: 4px;
+}
+.campaign-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-image: var(--art-bottombar) 72 fill / 28px / 1px stretch;
+  filter: var(--hud-finish);
+}
+.campaign-card:is(:hover, :focus-visible) {
+  color: var(--bright);
+  box-shadow: inset 0 0 0 1px var(--gold), 0 2px 18px #090711b3;
+}
+.campaign-card:is(:hover, :focus-visible)::before {
+  filter: brightness(1.36);
+}
+[data-hud-theme] .campaign-card:is(:hover, :focus-visible)::before {
+  filter: var(--hud-finish) brightness(1.36);
+}
+.campaign-number {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 64px;
+  aspect-ratio: 1;
+  font: 400 19px var(--title);
+  color: var(--bright);
+}
+.campaign-number::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--art-ringon) center/contain no-repeat;
+  filter: var(--hud-finish);
+}
+.campaign-copy {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.campaign-copy small {
+  font-size: 11px;
+}
+.campaign-copy strong {
+  font: 400 23px/1.22 var(--title);
+}
+.campaign-copy > span {
+  color: var(--muted);
+  font: 400 16px/1.35 var(--serif);
+}
+.campaign-card .v-icon {
+  color: var(--gold);
+}
+.empty-campaigns {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding-block: 32px;
+  border-top: 1px solid var(--line-strong);
+}
+.empty-campaigns .v-icon {
+  color: var(--gold);
+}
+.empty-campaigns h2 {
+  margin: 17px 0 0;
+  font: 400 24px/1.25 var(--title);
+}
+.gate-utilities {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 88px;
+}
+@media (max-aspect-ratio: 5/4) {
+  .gate-shell::before {
+    background-position: 14% center;
+  }
+}
+@media (max-height: 800px) {
+  .gate-heading {
+    padding-block: 14px;
+  }
+  .gate-panel:has(.campaign-gate) {
+    margin-block: 12px;
+  }
+  .campaign-gate {
+    padding: 30px;
+  }
+  .campaign-gate-heading {
+    margin-bottom: 20px;
+  }
+  .campaign-card {
+    padding-block: 17px;
+  }
+  .gate-utilities {
+    min-height: 56px;
+  }
+}
+@media (max-width: 720px) {
+  .gate-shell {
+    --gate-gutter: 15px;
+  }
+  .gate-heading {
+    padding: 18px 22px;
+  }
+  .gate-brand small {
+    display: none;
+  }
+  .gate-panel {
+    margin: 72px 0 20px;
+  }
+  .gate-panel::before {
+    border-image-width: 30px;
+  }
+  .gate-state {
+    padding: 82px 26px 36px;
+  }
+  .gate-seal {
+    width: 136px;
+  }
+  .gate-panel p {
+    font-size: 17px;
+  }
+  .gate-kicker {
+    font-size: 11px;
+    letter-spacing: .11em;
+  }
+  .gate-state :is(.primary-button, .google-button) {
+    font-size: 14px;
+    margin-top: 24px;
+    padding-inline: 18px;
+  }
+  .gate-panel:has(.campaign-gate) {
+    margin-block: 12px;
+  }
+  .campaign-gate {
+    padding: 24px 18px;
+  }
+  .campaign-gate-heading {
+    flex-direction: column;
+    text-align: center;
+    gap: 9px;
+    margin-bottom: 16px;
+  }
+  .account-chip {
+    max-width: 100%;
+  }
+  .campaign-card {
+    padding: 17px 14px;
+    gap: 10px;
+  }
+  .campaign-number {
+    width: 44px;
+    font-size: 14px;
+  }
+  .campaign-copy strong {
+    font-size: 19px;
+  }
+  .campaign-card .v-icon {
+    width: 13px;
+  }
+  .gate-utilities {
+    min-height: 64px;
+  }
+}
+@media (max-height: 660px) {
+  .gate-heading {
+    padding-block: 10px;
+  }
+  .gate-panel {
+    margin: 60px 0 12px;
+  }
+  .gate-seal {
+    width: 110px;
+  }
+  .gate-state {
+    padding: 66px 24px 28px;
+  }
+  .gate-state h1 {
+    font-size: 30px;
+    margin-top: 8px;
+  }
+  .gate-state p {
+    font-size: 17px;
+    margin-top: 12px;
+  }
+  .gate-state :is(.primary-button, .google-button) {
+    margin-top: 18px;
+    min-height: 46px;
+    padding-block: 8px;
+  }
+  .gate-utilities {
+    min-height: 46px;
+  }
+}
+@media (max-height: 500px) {
+  .gate-heading {
+    padding-block: 6px;
+  }
+  .gate-panel {
+    margin: 42px 0 4px;
+  }
+  .gate-state {
+    padding: 46px 18px 22px;
+  }
+  .gate-seal {
+    width: 80px;
+  }
+  .gate-state h1 {
+    font-size: 26px;
+    margin-top: 4px;
+  }
+  .gate-state p {
+    margin-top: 6px;
+    line-height: 1.3;
+  }
+  .gate-state :is(.primary-button, .google-button) {
+    margin-top: 12px;
+  }
+  .gate-utilities {
+    min-height: 40px;
+  }
+}
+@media (max-height: 500px) and (min-width: 460px) {
+  .gate-panel {
+    margin-top: 4px;
+  }
+  .gate-state {
+    padding: 20px 22px 20px clamp(90px, 20vw, 122px);
+  }
+  .gate-seal {
+    top: 50%;
+    left: 14px;
+    width: clamp(70px, 15vw, 96px);
+  }
+}
