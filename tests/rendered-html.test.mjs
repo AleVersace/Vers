@@ -2,6 +2,25 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
 
+test("the built entrance and active turn artwork share the HUD finish", async () => {
+  const html = await readFile(new URL("../.next/server/app/index.html", import.meta.url), "utf8");
+  assert.match(html, /<main class="gate-shell cattedrale"/);
+  assert.match(html, /class="gate-progress|class="gate-state gate-progress"/);
+  const styles = [...html.matchAll(/<link[^>]*href="\/_next\/(static\/[^"]+?\.css)[^"]*"/g)];
+  const css = (await Promise.all(styles.map(([, path]) =>
+    readFile(new URL(`../.next/${path}`, import.meta.url), "utf8"),
+  ))).join("\n");
+  assert.match(css, /\/table\/vespers\.webp/);
+  await access(new URL("../public/table/vespers.webp", import.meta.url));
+  const layers = [...css.matchAll(/([^{}]+)\{[^{}]*filter:\s*var\(--hud-finish\)[^{}]*\}/g)]
+    .map(([, selectors]) => selectors);
+  for (const canvas of [".v-turn-thread", ".v-turn-seal"]) {
+    assert.ok(layers.some(rule => rule.includes("[data-hud-theme]") && rule.includes(canvas)
+      && rule.includes(':not([width="1"])')), canvas);
+  }
+  assert.ok(layers.some(rule => /\.gate-shell::?before/.test(rule)));
+});
+
 test("builds the Vers authenticated virtual tabletop", async () => {
   const [
     page,

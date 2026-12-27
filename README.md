@@ -56,7 +56,10 @@ make playing faster and easier, not to cover every possible rule or setting.
   Press **H** to hide the HUD and press it again to restore the same view.
 - **Personal HUD.** Open **GM** or **Player → HUD appearance** to preview
   twelve finishes on the table. **Save appearance** stores your choice
-  on your profile. **Esc** restores the previous finish.
+  on your profile. **Esc** restores the previous finish. The campaign list,
+  loading screens and turn effects use your profile colors. Before you sign
+  in, Vers uses the last confirmed finish on this browser. It remembers
+  only the finish ID for that screen and defaults to Cathedral.
 - **Controls that stay close to play:** token details remain selected while you
   use map tools. Drag a panel by its title or grip to float it over the map
   or dock it in an open sidebar. Press **Esc** to cancel a drag. You can also

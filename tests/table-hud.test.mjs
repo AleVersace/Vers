@@ -5,7 +5,10 @@ import test from "node:test";
 import { createElement as element } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
-import { DEFAULT_HUD_THEME, HUD_THEMES, HUD_THEME_IDS, paletteChannels, readHudTheme } from "../lib/vers/hud-themes.ts";
+import {
+  DEFAULT_HUD_THEME, HUD_THEMES, HUD_THEME_IDS, paletteChannels,
+  readHudTheme, readLoginTheme, rememberLoginTheme,
+} from "../lib/vers/hud-themes.ts";
 import { catalogs } from "../lib/i18n/translate.ts";
 import { isHudShortcut, isLibraryPanel, macroAbbreviation, visibleRails, watchHeaderIdle } from "../lib/vers/table-hud.ts";
 
@@ -138,6 +141,8 @@ function component(name) {
   const exports = {};
   new Function("require", "exports", compiled)((id) => {
     if (id === "./Ornaments" || id === "./table/Ornaments") return ornaments;
+    if (id === "./table/HudThemes") return themes;
+    if (id === "./LanguageToggle" || id === "./SourceLink") return component(`../${id.slice(2)}`);
     if (id.startsWith("@/lib/")) return require(`../${id.slice(2)}.ts`);
     return require(id);
   }, exports);
@@ -149,7 +154,9 @@ const { TokenHealthRing, CharacterCard, RollLogEntry } = component("TableCards")
 const { QuickDieCount } = component("QuickDieCount");
 const { TurnOrder, TableHeader } = component("TableHeader");
 const { MacroDockRow } = component("../MacroDockRow");
-const { HudMetal, HudThemeButton, HudThemePicker, hudPaint } = component("HudThemes");
+const themes = component("HudThemes");
+const { HudMetal, HudThemeButton, HudThemePicker, hudPaint } = themes;
+const { GateShell, GateProgress } = component("../Gate");
 
 test("legacy layouts and unrecognized HUD finishes keep the unfiltered original", () => {
   for (const layout of [undefined, null, [], {}, { version: 4, panels: {} }, "grove",
@@ -159,6 +166,59 @@ test("legacy layouts and unrecognized HUD finishes keep the unfiltered original"
   assert.equal(renderToStaticMarkup(element(HudMetal, { theme: DEFAULT_HUD_THEME })), "");
   const pending = renderToStaticMarkup(element(HudThemeButton, { theme: null }));
   assert.match(pending, /disabled=""/);
+});
+
+test("the login screen remembers only a recognized finish and works without storage", (context) => {
+  const original = globalThis.window;
+  context.after(() => {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  });
+  const saved = new Map();
+  globalThis.window = {
+    localStorage: {
+      getItem: key => saved.get(key) ?? null,
+      setItem: (key, value) => saved.set(key, value),
+    },
+  };
+  assert.equal(readLoginTheme(), DEFAULT_HUD_THEME);
+  for (const id of HUD_THEME_IDS) {
+    rememberLoginTheme(id);
+    assert.deepEqual([...saved], [["vers:login-theme", id]]);
+    assert.equal(readLoginTheme(), id);
+  }
+  for (const value of ["", "constructor", "url(#other)", '{"hudTheme":"grove"}']) {
+    saved.set("vers:login-theme", value);
+    assert.equal(readLoginTheme(), DEFAULT_HUD_THEME);
+  }
+  globalThis.window = { get localStorage() { throw new Error("storage blocked"); } };
+  assert.doesNotThrow(() => rememberLoginTheme("grove"));
+  assert.equal(readLoginTheme(), DEFAULT_HUD_THEME);
+});
+
+test("the entrance renders a neutral first load and the table's exact palette on every themed gate", () => {
+  const render = theme => renderToStaticMarkup(
+    element(GateShell, { theme }, element(GateProgress, { title: "Preparo la scena…" })),
+  );
+  const initial = render(null);
+  assert.match(initial, /data-starting=""/);
+  assert.match(initial, /role="status"/);
+  assert.match(initial, /class="gate-seal"/);
+  assert.match(initial, /class="language-toggle"/);
+  assert.doesNotMatch(initial, /data-hud-theme|vers-metal-/);
+  for (const id of HUD_THEME_IDS) {
+    const markup = render(id);
+    assert.doesNotMatch(markup, /data-starting/);
+    assert.ok(markup.includes(`data-finish="${HUD_THEMES[id].finish}"`));
+    for (const color of HUD_THEMES[id].palette) assert.ok(markup.includes(color), id);
+    if (id === DEFAULT_HUD_THEME) {
+      assert.doesNotMatch(markup, /data-hud-theme|vers-metal-/);
+    } else {
+      assert.ok(markup.includes(`data-hud-theme="${id}"`));
+      assert.ok(markup.includes(renderToStaticMarkup(element(HudMetal, { theme: id }))));
+      assert.equal(markup.match(/<filter /g)?.length, 1);
+    }
+  }
 });
 
 test("each HUD finish has a localized name, a unique emblem and legible enamel and metal colors", () => {

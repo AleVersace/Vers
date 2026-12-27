@@ -28,6 +28,7 @@
 }
 /* Table palette and shared surfaces. The damage picker is portalled to the body. */
 .vers-shell.cattedrale,
+.gate-shell.cattedrale,
 body > .damage-type-options {
   --ink: #f7ecdf;
   --muted: #c9bac5;
