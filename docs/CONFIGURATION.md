@@ -22,6 +22,7 @@ for hosted execution instead of uploading this file.
 | `FIREBASE_ADMIN_PRIVATE_KEY` | Service-account JSON `private_key` | Required on server; confidential signing credential |
 | `NEXT_PUBLIC_SOURCE_URL` | URL of the source for your deployed version | Optional during private preparation; configure before distributing a hosted modified version |
 | `SOURCE_COMMIT` | Full 40-character Git revision of the build | Build-only fallback for a `{commit}` source URL outside Vercel; not an application credential |
+| `VERS_PUBLIC_ORIGIN` | Public origin of your table, e.g. `https://table.example.org` | Optional at build time for social sharing images. Vercel supplies the host automatically. Other hosts default to localhost. |
 
 The current client reads four Firebase web fields. The additional
 `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` and

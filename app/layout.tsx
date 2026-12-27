@@ -21,8 +21,12 @@ const description =
   "Vers è il tavolo virtuale per le tue campagne di gioco di ruolo, con mappe, scene, token, nebbia di guerra, iniziativa, macro e tiri condivisi.";
 
 const title = "Vers - Il tavolo virtuale per le tue avventure";
+const deploymentHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+const publicOrigin = process.env.VERS_PUBLIC_ORIGIN?.trim() ||
+  (deploymentHost ? `https://${deploymentHost}` : `http://localhost:${process.env.PORT || 3000}`);
 
 export const metadata: Metadata = {
+  metadataBase: new URL(publicOrigin),
   title: {
     default: title,
     template: "%s - Vers",
@@ -36,7 +40,7 @@ export const metadata: Metadata = {
     description,
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title,
     description,
   },

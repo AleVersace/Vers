@@ -1,15 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="13" fill="#11120f"/>
-  <path
-    d="M32 5.5 58.5 32 32 58.5 5.5 32 32 5.5Z"
-    fill="#d7a15d"
-    fill-opacity=".08"
-    stroke="#d7a15d"
-    stroke-width="3.5"
-  />
-  <path
-    d="M19 18h7l6 20 6-20h7L35.5 46h-7L19 18Z"
-    fill="#f2e7d5"
-  />
-  <path d="M10.5 32h8M45.5 32h8" stroke="#d7a15d" stroke-width="2"/>
+  <defs>
+    <linearGradient id="velvet" x2="0" y2="1">
+      <stop stop-color="#58425f"/>
+      <stop offset=".48" stop-color="#392b41"/>
+      <stop offset="1" stop-color="#231927"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".28" y2="1">
+      <stop stop-color="#fff5e5"/>
+      <stop offset=".35" stop-color="#d7b592"/>
+      <stop offset=".62" stop-color="#ffe2ae"/>
+      <stop offset="1" stop-color="#ad949f"/>
+    </linearGradient>
+    <linearGradient id="letter" x2="0" y2="1">
+      <stop stop-color="#fff5e5"/>
+      <stop offset=".55" stop-color="#ffe2ae"/>
+      <stop offset="1" stop-color="#d7b592"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#velvet)"/>
+  <path d="M32 6Q53 15 58 32Q53 49 32 58Q11 49 6 32Q11 15 32 6Z" fill="#09070f" stroke="url(#rim)" stroke-width="3"/>
+  <path fill="url(#rim)" d="M32 1 36 8 32 12 28 8ZM63 32 56 36 52 32 56 28ZM32 63 28 56 32 52 36 56ZM1 32 8 28 12 32 8 36Z"/>
+  <path fill="url(#letter)" d="M16 20H30L26 23 33 39 39 23 35 20H48L44 24 33 48H30L20 24Z"/>
+  <path fill="#d7b592" d="M32 17 35 22 32 27 29 22Z"/>
 </svg>

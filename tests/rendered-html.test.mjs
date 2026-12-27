@@ -1,6 +1,23 @@
 import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
+import { versIcon } from "../lib/vers/vers-icon.ts";
+
+test("the built entrance advertises the Vers icons and large sharing image", async () => {
+  const html = await readFile(new URL("../.next/server/app/index.html", import.meta.url), "utf8");
+  assert.match(html, /<link rel="icon" href="\/favicon\.ico[?"]/);
+  assert.match(html, /<link rel="icon" href="\/icon\.svg[?"]/);
+  assert.match(html, /<link rel="apple-touch-icon" href="\/apple-icon\.png[^"]*" sizes="180x180"/);
+  assert.match(html, /<meta property="og:image" content="[^"]+\/opengraph-image\.jpg[?"]/);
+  assert.match(html, /<meta property="og:image:width" content="1280"/);
+  assert.match(html, /<meta property="og:image:height" content="640"/);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image"/);
+  assert.match(html, /<meta name="twitter:image" content="[^"]+\/opengraph-image\.jpg[?"]/);
+
+  const ico = await readFile(new URL("../app/favicon.ico", import.meta.url));
+  const entries = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico[6 + i * 16]);
+  assert.deepEqual(entries, [16, 32, 48, 64]);
+});
 
 test("the built entrance and active turn artwork share the HUD finish", async () => {
   const html = await readFile(new URL("../.next/server/app/index.html", import.meta.url), "utf8");
@@ -716,7 +733,7 @@ test("builds the Vers authenticated virtual tabletop", async () => {
   assert.match(layout, /Vers - Il tavolo virtuale per le tue avventure/);
   assert.doesNotMatch(page + layout, /—/);
   assert.match(icon, /viewBox="0 0 64 64"/);
-  assert.match(icon, /#d7a15d/);
+  assert.equal(icon, versIcon());
   assert.match(layout, /interface\.css/);
   assert.doesNotMatch(migration + roster + legacyPlayerGrant, /gmail/);
   assert.match(characters, /create table public\.characters/);

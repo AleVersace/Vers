@@ -1,84 +1,100 @@
-# Vers trailer — V2
+# Vers · The Amber Observatory
 
-A 45-second introduction to Vers: maps, grid-aligned tokens, distance
-measurements, zoom, macros with advantage, dice results and initiative.
+[English](#english) · [Italiano](#italiano) · [Credits](#credits) · [Artwork](assets/README.md) · [Trailer V2](#trailer-v2)
 
-## Watch in English
+## English
+
+Lyra approaches the sentinel, measures the distance and marks an area on
+the map. Watch *Eclipse of the Seven Seals* resolve into seven damage
+subtotals. The GM passes the turn and switches the HUD to Verdigris.
+
+https://github.com/user-attachments/assets/b40f42f7-2a43-41ba-beb4-5451a8b1cf63
+
+[Download English MP4 · 1080p](https://github.com/AleVersace/Vers/releases/download/trailer-v3/vers-trailer-v3-en-1080p.mp4) · [Explore the table](SHOWCASE.md)
+
+## Italiano
+
+Lyra si avvicina alla sentinella, misura la distanza e delimita un’area
+sulla mappa. *Eclissi dei sette sigilli* produce sette tipi di danno in
+un solo tiro. Il master passa il turno e cambia il tema in Verderame.
+
+https://github.com/user-attachments/assets/b53b2a65-285c-4566-b3d8-9401e8d765d6
+
+[Scarica MP4 italiano · 1080p](https://github.com/AleVersace/Vers/releases/download/trailer-v3/vers-trailer-v3-it-1080p.mp4) · [Esplora il tavolo](SHOWCASE.it.md)
+
+## Credits
+
+The V3 trailer runs **45 seconds** in each language. The two versions use
+localized controls, titles and sample content. Each take has its own dice
+roll. The English roll totals 53 and the Italian roll totals 51. The game
+calculates both results, including temporary bonuses, and records them in
+the roll log.
+
+| Time | English | Italiano |
+| --- | --- | --- |
+| 0:00 | The campaign | La campagna |
+| 0:07 | Token movement | Movimento dei token |
+| 0:11 | The ruler | Il righello |
+| 0:14 | Drawing on the map | Disegno sulla mappa |
+| 0:18 | A macro roll | Tiro di una macro |
+| 0:24 | Damage breakdown | Dettaglio dei danni |
+| 0:28 | Passing the turn | Cambio turno |
+| 0:34 | HUD themes | Temi dell’HUD |
+
+The footage uses the Vers interface with a fictional, in-memory campaign
+and no connection to a live group. Camera moves, cuts, a pointer highlight
+and titles were added in editing. The turn effect comes from the game.
+The title sequence uses the entrance landscape and a drawing of the Vers
+seal. The original instrumental score was composed for Vers.
+
+Both the embedded copies and the higher-bitrate downloads are 1920 × 1080
+H.264 video at 30 fps with stereo AAC audio. The [V3 media release](https://github.com/AleVersace/Vers/releases/tag/trailer-v3)
+includes [the artwork archive](https://github.com/AleVersace/Vers/releases/download/trailer-v3/vers-artwork-v3.zip),
+credits and SHA-256 checksums. See [artwork sources](assets/README.md) for
+the map, portraits and lettering.
+
+## Trailer V2
+
+The previous trailer shows an earlier interface in English with a choice
+of English or Italian titles. Its music credit applies to the videos below.
+
+Il trailer precedente mostra l’interfaccia di allora in inglese, con titoli
+in inglese o italiano. I crediti musicali qui sotto riguardano quella versione.
+
+<details>
+<summary>V2 · English / Italiano</summary>
+
+### Watch in English
 
 https://github.com/user-attachments/assets/e0db45de-d0a3-4c81-a38c-3cffdd93ee8b
 
-## Guarda in italiano
+### Guarda in italiano
 
 https://github.com/user-attachments/assets/67abd757-3dd7-4c67-9774-e090eb92ebca
 
-The players above use optimized Full HD copies of the same V2 trailer, hosted
-as GitHub attachments. Their first second holds the opening title so the player
-shows a preview instead of a black frame; the remaining scenes and audio keep
-their original timing. Click Play to watch here without downloading a file.
-The original, higher-bitrate MP4 files remain available below.
+### Original downloads
 
-## Original downloads
+[English MP4](https://github.com/AleVersace/Vers/releases/download/trailer-v2/vers-trailer-v2-en-1080p.mp4) · [MP4 italiano](https://github.com/AleVersace/Vers/releases/download/trailer-v2/vers-trailer-v2-it-1080p.mp4) · [V2 release and checksums](https://github.com/AleVersace/Vers/releases/tag/trailer-v2)
 
-| Version | Video |
-| --- | --- |
-| English titles | [Download English MP4](https://github.com/AleVersace/Vers/releases/download/trailer-v2/vers-trailer-v2-en-1080p.mp4) |
-| Titoli italiani | [Scarica MP4 italiano](https://github.com/AleVersace/Vers/releases/download/trailer-v2/vers-trailer-v2-it-1080p.mp4) |
+The V2 footage used [Vers at 56393b6](https://github.com/AleVersace/Vers/commit/56393b646ef67e5d00870c29cb8518e41efbba03)
+with demo data. The game rolled 16 and 1 with advantage, kept 16 and added
+6 once for a total of 22. The map was generated for Vers and the token
+emblems were drawn for the trailer. The titles use Avenir Next and Baskerville.
 
-All versions are 1920×1080, H.264 video with stereo AAC audio, 45 seconds long.
-The interface shown is in English in both versions. Depending on your browser,
-the MP4 link opens a player or downloads the file for playback.
-The [trailer release](https://github.com/AleVersace/Vers/releases/tag/trailer-v2)
-includes credits and SHA-256 checksums alongside the two videos.
+</details>
 
 ## Music credit and permission
 
 “Pathfinder” by Scott Buckley — released under CC-BY 4.0. www.scottbuckley.com.au
 
-- Original track: [Pathfinder](https://www.scottbuckley.com.au/library/pathfinder/)
-- License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
-- Artist’s instructions: [Using This Music](https://www.scottbuckley.com.au/library/using-this-music/)
-- Audio edits: the first 45 seconds, fade-in, fade-out and loudness normalization.
+- [Original track](https://www.scottbuckley.com.au/library/pathfinder/)
+- [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
+- [Artist’s instructions](https://www.scottbuckley.com.au/library/using-this-music/)
 
-The artist permits use in media projects, including commercial projects, with
-attribution. Credit is included in both end cards, this page and the release
-notes. If you repost either video, preserve the credit and put it in the post
-or video description too; the artist specifically requires description credits
-on YouTube. Do not claim ownership of the music or register it with Content ID.
-The music retains its CC BY 4.0 license; the application's 0BSD license does not
-replace the track's license. The release distributes the finished videos with
-the music synchronized to the images, rather than a standalone music file.
-
-## What the footage shows
-
-The table interactions come from Vers at commit
-[`56393b6`](https://github.com/AleVersace/Vers/commit/56393b646ef67e5d00870c29cb8518e41efbba03),
-using an isolated local demo and an in-memory data adapter. The scene,
-characters, statistics and map were created for the trailer. They do not come
-from a private campaign. The footage is not a demonstration of multi-user
-synchronization or an invitation to the maintainer's personal installation.
-
-The grid uses one-cell tokens. The advantage roll is an actual app result:
-16 and 1, choose 16, add the bonus once (+6), total 22. Close-ups were rendered
-larger by the browser before capture to keep the text readable; the result was
-not retyped or changed in editing. Browser captures at about 5–7 frames per
-second were edited into a 30 fps presentation with titles and transitions.
-
-The map was generated for the trailer with imagegen, without reference images;
-the token emblems were created for this demonstration. Avenir Next and
-Baskerville appear as rendered text; font files are not distributed. The local
-editing project, capture fixture and standalone music track are not part of
-this public media release.
-
-## Italiano
-
-Questa è la **seconda versione** del trailer, con musica orchestrale, risultato
-del tiro più leggibile e token da una casella ripresi con camera ferma. Sono
-pubblicati entrambi gli MP4, con titoli inglesi e italiani. I player incorporati
-qui e nei README usano copie Full HD ottimizzate; gli originali restano
-scaricabili dai link sopra.
-
-La musica è utilizzabile in progetti anche commerciali con attribuzione CC BY
-4.0. Se ripubblichi il video, conserva il credito sopra e inseriscilo anche
-nella descrizione. L'interfaccia e i tiri sono reali, ripresi in una demo locale
-con contenuti creati per la presentazione; la produzione personale rimane
-separata e accessibile solo agli invitati.
+V2 uses the first 45 seconds with fades and loudness normalization.
+The artist permits use in media projects, including commercial projects,
+with attribution. Preserve the credit in the video and include it in the
+description when reposting. YouTube descriptions must include the credit.
+Do not claim ownership of the music or register it with Content ID. The
+track retains its CC BY 4.0 license. The V2 release distributes finished
+videos with synchronized music.
