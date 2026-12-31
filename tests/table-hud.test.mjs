@@ -10,6 +10,7 @@ import {
   readHudTheme, readLoginTheme, rememberLoginTheme,
 } from "../lib/vers/hud-themes.ts";
 import { versIcon } from "../lib/vers/vers-icon.ts";
+import { parseSheetFormula, rollSheetParts } from "../lib/vers/sheet-roll.ts";
 import { catalogs } from "../lib/i18n/translate.ts";
 import { isHudShortcut, isLibraryPanel, macroAbbreviation, visibleRails, watchHeaderIdle } from "../lib/vers/table-hud.ts";
 
@@ -479,6 +480,23 @@ test("the rolls panel shows the complete breakdown without revealing a private n
   assert.match(card, /Elettricità.*−2.*= 5.*Fuoco.*= 6.*Sanguinamento.*= 3/);
   assert.equal(card.match(/<sup>BT<\/sup>/g).length, 2);
   assert.match(card, /<output>14<\/output>/);
+});
+
+test("the rolls panel marks only doubled damage, even within one type and with the roll name hidden", () => {
+  const faces = [6, 4, 8];
+  const rolled = rollSheetParts([
+    { formula: parseSheetFormula("d8-1"), damageType: "slashing", multiplier: 2 },
+    { formula: parseSheetFormula("d6+2"), damageType: "fire", multiplier: 2 },
+    { formula: parseSheetFormula("d10"), damageType: "slashing" },
+    { formula: parseSheetFormula("3", { part: true }), damageType: "" },
+  ], "pf2e", () => faces.shift());
+  const entry = { ...rolled, roll_kind: "macro", actor_name: "Scout", roll_name: "Secret critical" };
+  const html = renderToStaticMarkup(element(RollLogEntry, { entry, showMacroName: false }));
+  assert.doesNotMatch(html, /Secret critical/);
+  assert.match(html, /<output>33<\/output>/);
+  assert.match(html, /Fuoco.*d6→<\/small>4<\/span>.*\+2<\/span>.*6 × 2 = 12/);
+  assert.match(html, /Tagliente.*d8→<\/small>6×2.*d10→<\/small>8<\/span>.*−1×2.*= 18/);
+  assert.match(html, /Nessun tipo.*\+3<\/span>.*= 3/);
 });
 
 test("the rolls panel includes every quick die even at the 50-dice limit", () => {

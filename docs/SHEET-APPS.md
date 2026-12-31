@@ -250,6 +250,38 @@ The dice come in the order of the request: the parts in order, the dice of a
 part as written. The breakdown's labels are Vers's canonical (Italian) text;
 the table shows them in each player's language.
 
+#### PF2e critical damage
+
+Send `"multiplier": 2` on each part that counts twice. Use `parts` even for
+a single doubled part. Set `system` to `pf2e` and either use `"kind": "damage"`
+or omit `kind`. The multiplier is only valid on a part and must be the number
+`2`. Leave it out for extra dice or bonuses that count once, including those
+of the same damage type. A roll name containing “critical” has no effect.
+
+```json
+{
+  "campaignId": "00000000-0000-4000-8000-000000000001",
+  "characterId": "00000000-0000-4000-8000-000000000002",
+  "name": "Flaming longsword critical",
+  "system": "pf2e",
+  "kind": "damage",
+  "parts": [
+    { "formula": "2d8+4", "damageType": "slashing", "multiplier": 2 },
+    { "formula": "1d6", "damageType": "fire", "multiplier": 2 }
+  ]
+}
+```
+
+Vers rolls each die once and doubles the marked dice and signed modifiers.
+With the same faces as above, slashing deals `(3 + 5 + 4) × 2 = 24` and fire
+deals `2 × 2 = 4`. The log and `roll.total` both show **28**. The response
+includes `roll.damageByType` with `{"slashing":24,"fire":4}` when any part is
+doubled. The empty key `""` holds any untyped damage.
+
+Each affected die and modifier carries `"multiplier": 2` alongside its original
+`result` or `value`. These raw numbers let a sheet replay the same dice.
+The total and per-type amounts already include the multiplier.
+
 ### Errors
 
 Errors from a registered origin are `{ "error": "<code>" }`:

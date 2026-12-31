@@ -1,4 +1,5 @@
 import type { DiceRollLogEntry, RollSystem, SheetVitals } from "./types";
+import { damageRollGroups } from "./damage-types.ts";
 import { sheetCheck, sheetDegree, type SheetCheck } from "./sheet-check.ts";
 import { isSheetVitals } from "./sheet-vitals.ts";
 import {
@@ -285,7 +286,11 @@ function rollPart(
   if (!formula) throw new SheetApiError(400, "invalid_formula");
   const damageType = sheetDamageType(value.damageType, system);
   if (damageType === null) throw new SheetApiError(400, "invalid_damage_type");
-  return { formula, damageType };
+  const { multiplier } = value;
+  if (multiplier !== undefined && multiplier !== 2) {
+    throw new SheetApiError(400, "invalid_request");
+  }
+  return { formula, damageType, multiplier };
 }
 
 function rollRequest(body: unknown): RollRequest {
@@ -298,6 +303,7 @@ function rollRequest(body: unknown): RollRequest {
     typeof characterId !== "string" ||
     !UUID.test(characterId) ||
     (name !== undefined && name !== null && typeof name !== "string") ||
+    body.multiplier !== undefined ||
     !system
   ) {
     throw new SheetApiError(400, "invalid_request");
@@ -317,6 +323,12 @@ function rollRequest(body: unknown): RollRequest {
       throw new SheetApiError(400, "invalid_request");
     }
     rolled = parts.map((part) => rollPart(part, system, true));
+    if (
+      rolled.some((part) => part.multiplier === 2) &&
+      (system !== "pf2e" || (body.kind !== undefined && body.kind !== "damage"))
+    ) {
+      throw new SheetApiError(400, "invalid_request");
+    }
     const dice = rolled.reduce(
       (count, part) => count + part.formula.dice.length,
       0,
@@ -358,6 +370,8 @@ const presentLinkOptions = (app: SheetApp, options: SheetLinkOptions) => ({
 const presentRoll = (entry: DiceRollLogEntry, check?: SheetCheck) => {
   const dice = entry.details?.dice ?? [];
   const bonuses = entry.details?.bonuses ?? [];
+  const multiplied = dice.some((die) => die.multiplier === 2) ||
+    bonuses.some((bonus) => bonus.multiplier === 2);
   const natural = check?.keep
     ? (check.keep === "higher" ? Math.max : Math.min)(...dice.map((d) => d.result))
     : dice[0]?.result;
@@ -376,13 +390,18 @@ const presentRoll = (entry: DiceRollLogEntry, check?: SheetCheck) => {
     breakdown: entry.breakdown,
     total: entry.total,
     system: entry.details?.system ?? "dnd5e",
-    dice: dice.map(({ sides, result, damage_type }) => ({
+    damageByType: multiplied
+      ? Object.fromEntries(damageRollGroups(entry.details).map(({ type, subtotal }) => [type, subtotal]))
+      : undefined,
+    dice: dice.map(({ sides, result, damage_type, multiplier }) => ({
       sides,
       result,
+      multiplier,
       damageType: damage_type ?? "",
     })),
-    modifiers: bonuses.map(({ value, damage_type }) => ({
+    modifiers: bonuses.map(({ value, damage_type, multiplier }) => ({
       value,
+      multiplier,
       damageType: damage_type ?? "",
     })),
     createdAt: entry.created_at,
@@ -407,7 +426,7 @@ export async function sheetPreflight(
  * POST vitals: opt in, update a current link or revoke it without rolling.
  * POST roll: rolls { campaignId, characterId, name, system?, formula,
  * damageType? } or, for damage of several types, { ..., parts: [{ formula,
- * damageType? }] } on the server and records it in the campaign's roll log.
+ * damageType?, multiplier? }] } on the server and records it in the campaign's roll log.
  */
 export async function sheetRequest(
   request: Request,
