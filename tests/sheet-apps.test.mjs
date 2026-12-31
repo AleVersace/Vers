@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { damageRollBreakdownLines } from "../lib/vers/damage-types.ts";
+import { parseSheetFormula, rollSheetParts } from "../lib/vers/sheet-roll.ts";
 import { asUser, claims, securityDb, CAMPAIGN, OTHER_CAMPAIGN, SCENE } from "./helpers/security-db.mjs";
 
 const id = (n) => `50000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -30,10 +32,11 @@ const configure = (name, origins, enabled = true, key = KEY, authUrl = AUTH_URL)
   service("select public.configure_sheet_app($1,$2,$3,$4,$5) as id", [name, authUrl, key, origins, enabled]);
 const linkOptions = async (email, app = appId) =>
   (await service("select public.sheet_link_options($1,$2) as options", [app, email])).rows[0].options;
-const roll = async (email, campaign, character, name = "Strike") =>
+const strike = { formula: "d20 + 5", breakdown: "d20: 12 + 5", total: 17, details: DETAILS };
+const roll = async (email, campaign, character, name = "Strike", result = strike) =>
   (await service(
     "select * from public.record_sheet_roll($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)",
-    [appId, email, campaign, character, name, "d20 + 5", "d20: 12 + 5", 17, JSON.stringify(DETAILS)],
+    [appId, email, campaign, character, name, result.formula, result.breakdown, result.total, JSON.stringify(result.details)],
   )).rows[0];
 
 before(async () => {
@@ -198,6 +201,24 @@ test("sheet rolls follow the roll log's membership and character rules", async (
 
   const unnamed = await roll("player@example.test", CAMPAIGN, HERO, "   ");
   assert.equal(unnamed.roll_name, "d20 + 5");
+});
+
+test("the GM can reconstruct a PF2e critical from the saved roll, including mixed and zero subtotals", async () => {
+  const faces = [5, 3, 2];
+  const hit = rollSheetParts([
+    { formula: parseSheetFormula("d8+3"), damageType: "slashing", multiplier: 2 },
+    { formula: parseSheetFormula("d6"), damageType: "slashing" },
+    { formula: parseSheetFormula("d4-2"), damageType: "cold", multiplier: 2 },
+  ], "pf2e", () => faces.shift());
+  const saved = await roll("player@example.test", CAMPAIGN, HERO, "Damage", hit);
+  const entry = await asUser(db, claims("master"), async () =>
+    (await db.query("select * from public.dice_roll_log where id = $1", [saved.id])).rows[0],
+  );
+  assert.equal(entry.total, 19);
+  assert.equal(entry.breakdown, hit.breakdown);
+  assert.deepEqual(entry.details, { ...hit.details, sheet_app: APP });
+  const rows = damageRollBreakdownLines(entry.details, label => label, "it");
+  assert.deepEqual(rows.map(({ type, subtotal }) => [type, subtotal]), [["cold", 0], ["slashing", 19]]);
 });
 
 test("campaign members read sheet rolls through the normal log policy", async () => {

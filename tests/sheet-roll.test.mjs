@@ -9,7 +9,7 @@ import {
   sheetFormulaText,
   sheetRollSystem,
 } from "../lib/vers/sheet-roll.ts";
-import { PF2E_DAMAGE_TYPES, rollDamageTypeLabel } from "../lib/vers/damage-types.ts";
+import { damageRollBreakdownLines, PF2E_DAMAGE_TYPES, rollDamageTypeLabel } from "../lib/vers/damage-types.ts";
 import { catalogs } from "../lib/i18n/translate.ts";
 
 const sequence = (values) => {
@@ -141,6 +141,24 @@ test("damage in parts: each part's dice and flat numbers keep their own type", (
   assert.deepEqual(parseSheetFormula("2", { part: true }), { dice: [], bonuses: [2] });
   assert.equal(parseSheetFormula("2"), null);
   assert.equal(parseSheetFormula("0", { part: true }), null);
+});
+
+test("critical damage can mix doubled dice and signed modifiers with normal dice of the same type", () => {
+  const dice = sequence([6, 5]);
+  const result = rollSheetParts([
+    { formula: parseSheetFormula("d6"), damageType: "fire" },
+    { formula: parseSheetFormula("-2", { part: true }), damageType: "fire", multiplier: 2 },
+    { formula: parseSheetFormula("d6+1"), damageType: "fire", multiplier: 2 },
+    { formula: parseSheetFormula("3", { part: true }), damageType: "spirit", multiplier: 2 },
+    { formula: parseSheetFormula("-1", { part: true }), damageType: "" },
+  ], "pf2e", dice.rollDie);
+  assert.deepEqual(dice.draws, [6, 6]);
+  assert.equal(result.formula, "d6 + (− 2) × 2 + (d6 + 1) × 2 + (3) × 2 − 1");
+  assert.equal(result.breakdown, "d6: 6 + d6: 5 × 2 − 2 × 2 + 1 × 2 = 14 [Fuoco] · (3) × 2 = 6 [Spirituale] · −1");
+  assert.equal(result.total, 19);
+  const rows = damageRollBreakdownLines(result.details, label => label, "it");
+  assert.deepEqual(rows.map(({ type, subtotal }) => [type, subtotal]), [["fire", 14], ["spirit", 6], ["", -1]]);
+  assert.equal(rows.reduce((sum, row) => sum + row.subtotal, 0), result.total);
 });
 
 test("the server die is fair-shaped and within range", () => {

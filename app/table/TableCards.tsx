@@ -150,11 +150,14 @@ function RollBreakdown({ entry }: { entry: DiceRollLogEntry }) {
                 {part.sides != null ? (
                   <><small>{t("d")}{part.sides}→</small>{part.value}</>
                 ) : part.value >= 0 ? `+${part.value}` : `−${Math.abs(part.value)}`}
+                {!line.doubled && part.multiplier === 2 && "×2"}
                 {part.temporary && <sup>{t("BT")}</sup>}
               </span>
             ))}
           </span>
-          <b className="subtotal">= {line.subtotal}</b>
+          <b className="subtotal">
+            {line.doubled && `${line.subtotal / 2} × 2 `}= {line.subtotal}
+          </b>
         </span>
       ))}
     </code>

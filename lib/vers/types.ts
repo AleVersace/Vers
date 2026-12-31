@@ -182,11 +182,15 @@ export interface DiceRollLogEntry {
     dice: Array<{
       sides: number;
       result: number;
+      /** PF2e critical damage. The result remains the face that was rolled. */
+      multiplier?: 2;
       temporary: boolean;
       damage_type: RollDamageTypeValue;
     }>;
     bonuses: Array<{
       value: number;
+      /** Applied to the original signed value. */
+      multiplier?: 2;
       temporary: boolean;
       damage_type: RollDamageTypeValue;
     }>;

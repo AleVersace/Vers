@@ -299,6 +299,78 @@ test("a Pathfinder sheet rolls Pathfinder damage types, one part per type", asyn
   assert.equal(single.calls.recordRoll[0].breakdown, "d12: 3 [Elettricità]");
 });
 
+test("PF2e critical damage doubles each marked part, preserving the faces for the sheet", async () => {
+  const setup = installation();
+  const faces = [3, 5, 2];
+  const draws = [];
+  setup.factory().rollDie = (sides) => {
+    draws.push(sides);
+    return faces.shift();
+  };
+  const body = rollBody({
+    formula: undefined, system: "pf2e", kind: "damage", name: "Flaming longsword",
+    parts: [
+      { formula: "2d8+4", damageType: "slashing", multiplier: 2 },
+      { formula: "1d6", damageType: "fire", multiplier: 2 },
+    ],
+  });
+  const response = await sheetRequest(request("rolls", { method: "POST", body }), "roll", setup.factory);
+  assert.equal(response.status, 201);
+  const { roll } = await response.json();
+  assert.deepEqual(draws, [8, 8, 6]);
+  assert.equal(roll.total, 28);
+  assert.deepEqual(roll.damageByType, { slashing: 24, fire: 4 });
+  assert.equal(roll.formula, "(2d8 + 4) × 2 + (d6) × 2");
+  assert.equal(roll.breakdown, "(d8: 3 + d8: 5 + 4) × 2 = 24 [Tagliente] · (d6: 2) × 2 = 4 [Fuoco]");
+  assert.deepEqual(roll.dice, [
+    { sides: 8, result: 3, damageType: "slashing", multiplier: 2 },
+    { sides: 8, result: 5, damageType: "slashing", multiplier: 2 },
+    { sides: 6, result: 2, damageType: "fire", multiplier: 2 },
+  ]);
+  assert.deepEqual(roll.modifiers, [{ value: 4, damageType: "slashing", multiplier: 2 }]);
+  const [recorded] = setup.calls.recordRoll;
+  assert.equal(recorded.total, roll.total);
+  assert.equal(recorded.breakdown, roll.breakdown);
+  assert.equal(recorded.formula, roll.formula);
+  assert.deepEqual(recorded.details.dice.map(d => [d.result, d.multiplier]), [[3, 2], [5, 2], [2, 2]]);
+  assert.deepEqual(recorded.details.bonuses, [{ value: 4, damage_type: "slashing", temporary: false, multiplier: 2 }]);
+});
+
+test("a doubled flat part counts even when none of the dice double", async () => {
+  const setup = installation();
+  const body = rollBody({
+    formula: undefined, system: "pf2e", kind: "damage",
+    parts: [
+      { formula: "1d8", damageType: "piercing" },
+      { formula: "4", damageType: "piercing", multiplier: 2 },
+      { formula: "1d6", damageType: "fire" },
+    ],
+  });
+  const response = await sheetRequest(request("rolls", { method: "POST", body }), "roll", setup.factory);
+  assert.equal(response.status, 201);
+  const { roll } = await response.json();
+  assert.equal(roll.total, 14);
+  assert.deepEqual(roll.damageByType, { piercing: 11, fire: 3 });
+  assert.ok(roll.dice.every(die => !("multiplier" in die)));
+  assert.deepEqual(roll.modifiers, [{ value: 4, damageType: "piercing", multiplier: 2 }]);
+});
+
+test("one PF2e part can double without a kind or a damage type, never from a name alone", async () => {
+  const setup = installation();
+  for (const multiplier of [2, undefined]) {
+    const body = rollBody({
+      formula: undefined, system: "pf2e", name: "Ignition damage · critical ×2",
+      parts: [{ formula: "1d6-1", multiplier }],
+    });
+    const response = await sheetRequest(request("rolls", { method: "POST", body }), "roll", setup.factory);
+    assert.equal(response.status, 201);
+    const { roll } = await response.json();
+    assert.equal(roll.total, multiplier ? 4 : 2);
+    assert.equal(roll.breakdown, multiplier ? "(d6: 3 − 1) × 2 = 4" : "d6: 3 − 1");
+    assert.deepEqual(roll.damageByType, multiplier ? { "": 4 } : undefined);
+  }
+});
+
 test("invalid roll requests are refused before anything is recorded", async () => {
   const parts = (list, extra = {}) => rollBody({ system: "pf2e", formula: undefined, parts: list, ...extra });
   for (const [body, status, code] of [
@@ -317,6 +389,14 @@ test("invalid roll requests are refused before anything is recorded", async () =
     [parts([{ formula: "0" }, { formula: "1d8" }]), 400, "invalid_formula"],
     [parts([{ formula: "30d6" }, { formula: "21d6" }]), 400, "invalid_formula"],
     [parts([{ formula: "1d8", damageType: "thunder" }]), 400, "invalid_damage_type"],
+    ...[1, 0, -2, 0.5, 3, "2", true, null, [2], {}].map(multiplier =>
+      [parts([{ formula: "1d6", multiplier }]), 400, "invalid_request"]),
+    [rollBody({ system: "pf2e", multiplier: 2 }), 400, "invalid_request"],
+    [parts([{ formula: "1d6" }], { multiplier: 2 }), 400, "invalid_request"],
+    [parts([{ formula: "1d6", multiplier: 2 }], { system: "dnd5e" }), 400, "invalid_request"],
+    [parts([{ formula: "1d6", multiplier: 2 }], { kind: "healing" }), 400, "invalid_request"],
+    [parts([{ formula: "d20", multiplier: 2 }], { kind: "strike", dc: 20 }), 400, "invalid_request"],
+    [parts([{ formula: "2d20", multiplier: 2 }], { kind: "save", keep: "higher" }), 400, "invalid_request"],
     [rollBody({ campaignId: "not-a-uuid" }), 400, "invalid_request"],
     [rollBody({ characterId: undefined }), 400, "invalid_request"],
     [rollBody({ name: 42 }), 400, "invalid_request"],

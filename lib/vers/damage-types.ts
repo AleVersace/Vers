@@ -82,20 +82,17 @@ export const rollDamageTypeLabel = (
   system: RollSystem | undefined,
 ) => damageTypesOf(system).find((type) => type.value === value)?.label ?? "";
 
-/** Preserve every die, signed modifier and temporary source in a single row per type. */
-export function damageRollBreakdownLines(
-  details: DiceRollLogEntry["details"],
-  translate: (label: string) => string,
-  locale: string,
-) {
+/** The log and sheet API share the same arithmetic, including mixed
+ * normal and doubled contributions to a single damage type. */
+export function damageRollGroups(details: DiceRollLogEntry["details"]) {
   const items = [
     ...(details.dice ?? []).map((die, index) => ({
       key: `die-${index}`, type: die.damage_type, temporary: die.temporary,
-      value: die.result, sides: die.sides,
+      value: die.result, sides: die.sides, multiplier: die.multiplier,
     })),
     ...(details.bonuses ?? []).map((bonus, index) => ({
       key: `bonus-${index}`, type: bonus.damage_type, temporary: bonus.temporary,
-      value: bonus.value, sides: null,
+      value: bonus.value, sides: null, multiplier: bonus.multiplier,
     })),
   ];
   const groups = new Map<string, typeof items>();
@@ -107,9 +104,21 @@ export function damageRollBreakdownLines(
   }
   return Array.from(groups, ([type, parts]) => ({
     type,
-    label: translate(rollDamageTypeLabel(type, details.system) || "Nessun tipo"),
     parts,
-    subtotal: parts.reduce((sum, item) => sum + item.value, 0),
+    doubled: parts.every((item) => item.multiplier === 2),
+    subtotal: parts.reduce((sum, item) => sum + item.value * (item.multiplier === 2 ? 2 : 1), 0),
+  }));
+}
+
+/** Preserve every die, signed modifier and temporary source in a single row per type. */
+export function damageRollBreakdownLines(
+  details: DiceRollLogEntry["details"],
+  translate: (label: string) => string,
+  locale: string,
+) {
+  return damageRollGroups(details).map((group) => ({
+    ...group,
+    label: translate(rollDamageTypeLabel(group.type, details.system) || "Nessun tipo"),
   })).sort((a, b) => {
     if (!a.type || !b.type) return Number(!!b.type) - Number(!!a.type);
     return a.label.localeCompare(b.label, locale);

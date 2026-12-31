@@ -46,8 +46,8 @@
     "@grpc/grpc-js": "1.14.6",
     "@firebase/app": "0.16.2",
     "@firebase/app-compat": "0.5.18",
-    "glob": "14.0.8",
-    "minimatch@>=9": "11.0.10"
+    "glob": "15.0.20",
+    "minimatch@>=9": "11.0.31"
   },
   "type": "module",
   "license": "0BSD"

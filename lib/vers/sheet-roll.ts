@@ -3,7 +3,7 @@ import type {
   RollDamageTypeValue,
   RollSystem,
 } from "./types";
-import { damageTypesOf, rollDamageTypeLabel } from "./damage-types.ts";
+import { damageRollGroups, damageTypesOf, rollDamageTypeLabel } from "./damage-types.ts";
 
 // Rolls requested by a connected character sheet. The sheet sends only what
 // to roll ("1d20+13", or damage in parts such as "2d8+4" slashing and "1d6"
@@ -27,6 +27,8 @@ export interface SheetFormula {
 export interface SheetRollPart {
   formula: SheetFormula;
   damageType: RollDamageTypeValue;
+  /** Double this part's damage after rolling, including signed modifiers. */
+  multiplier?: 2;
 }
 
 /**
@@ -125,6 +127,35 @@ export interface SheetRollResult {
   details: DiceRollLogEntry["details"];
 }
 
+function criticalDamage(
+  parts: readonly SheetRollPart[],
+  details: SheetRollResult["details"],
+): SheetRollResult {
+  const groups = damageRollGroups(details);
+  // The formula follows the request. The breakdown combines repeated types
+  // and shows ×2 once per row only when it applies to the whole row.
+  const formula = parts.map((part) => {
+    const text = sheetFormulaText(part.formula).replace(/^\+ /, "");
+    return part.multiplier === 2 ? `(${text}) × 2` : text;
+  }).join(" + ").replaceAll(" + − ", " − ");
+  const breakdown = groups.map(({ type, parts: items, doubled, subtotal }) => {
+    const terms = items.map(({ sides, value, multiplier }, index) => {
+      const term = sides ? `${index ? "+ " : ""}d${sides}: ${value}` : signedModifier(value);
+      return !doubled && multiplier === 2 ? `${term} × 2` : term;
+    }).join(" ");
+    const base = terms.replace(/^\+ /, "").replace(/^− /, "−");
+    const amount = String(subtotal).replace("-", "−");
+    const expression = doubled ? `(${base}) × 2` : base;
+    const label = rollDamageTypeLabel(type, details.system);
+    const text = expression === amount ? amount : `${expression} = ${amount}`;
+    return label ? `${text} [${label}]` : text;
+  }).join(" · ");
+  return {
+    formula, breakdown, details,
+    total: groups.reduce((sum, group) => sum + group.subtotal, 0),
+  };
+}
+
 /**
  * Rolls every die once and builds the same breakdown as a macro roll: the
  * dice part by part, then the flat numbers, each with its damage type.
@@ -135,32 +166,39 @@ export function rollSheetParts(
   rollDie: (sides: number) => number,
   keep?: "higher" | "lower",
 ): SheetRollResult {
-  const suffix = (damageType: RollDamageTypeValue) => {
-    const label = rollDamageTypeLabel(damageType, system);
-    return label ? ` [${label}]` : "";
-  };
-  const dice = parts.flatMap(({ formula, damageType }) =>
-    formula.dice.map((sides) => ({
-      sides,
-      result: rollDie(sides),
-      damageType,
-    })),
-  );
-  const bonuses = parts.flatMap(({ formula, damageType }) =>
-    formula.bonuses.map((value) => ({ value, damageType })),
-  );
+  // Keep the original dice and modifiers so the sheet can replay the roll.
+  const rolled = parts.map(({ formula, damageType, multiplier }) => {
+    const source = {
+      damage_type: damageType,
+      temporary: false,
+      ...(multiplier && { multiplier }),
+    };
+    return {
+      dice: formula.dice.map((sides) => ({ sides, result: rollDie(sides), ...source })),
+      bonuses: formula.bonuses.map((value) => ({ value, ...source })),
+    };
+  });
+  const dice = rolled.flatMap((part) => part.dice);
+  const bonuses = rolled.flatMap((part) => part.bonuses);
+  const details = { system, dice, bonuses };
+  if (parts.some((part) => part.multiplier === 2)) return criticalDamage(parts, details);
+
   // A validated PF2e fortune or misfortune check keeps one of two d20s.
   // Retain both rolls for review, applying the modifier only once.
   const selected = keep ? (keep === "higher" ? Math.max : Math.min)(...dice.map((die) => die.result)) : undefined;
   const total =
     (selected ?? dice.reduce((sum, die) => sum + die.result, 0)) +
     bonuses.reduce((sum, bonus) => sum + bonus.value, 0);
+  const suffix = (damageType: RollDamageTypeValue) => {
+    const label = rollDamageTypeLabel(damageType, system);
+    return label ? ` [${label}]` : "";
+  };
   const breakdown = [
     keep
       ? `2d20 (${dice.map((d) => d.result).join(", ")}), keep ${keep}: ${selected}`
-      : dice.map((die) => `d${die.sides}: ${die.result}${suffix(die.damageType)}`).join(" + "),
+      : dice.map((die) => `d${die.sides}: ${die.result}${suffix(die.damage_type)}`).join(" + "),
     bonuses
-      .map((bonus) => `${signedModifier(bonus.value)}${suffix(bonus.damageType)}`)
+      .map((bonus) => `${signedModifier(bonus.value)}${suffix(bonus.damage_type)}`)
       .join(" "),
   ]
     .filter(Boolean)
@@ -172,20 +210,7 @@ export function rollSheetParts(
     }).replace(/^2d20\b/, keep ? `2d20k${keep === "higher" ? "h" : "l"}1` : "2d20"),
     breakdown,
     total,
-    details: {
-      system,
-      dice: dice.map((die) => ({
-        sides: die.sides,
-        result: die.result,
-        temporary: false,
-        damage_type: die.damageType,
-      })),
-      bonuses: bonuses.map((bonus) => ({
-        value: bonus.value,
-        temporary: false,
-        damage_type: bonus.damageType,
-      })),
-    },
+    details,
   };
 }
 
