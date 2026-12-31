@@ -5,6 +5,14 @@ Run `npm run security:audit` after `npm ci`. CI uses the same command. It runs
 report or registry error. There are no exceptions: every advisory is blocking.
 `npm audit --audit-level=low` remains useful for the unfiltered upstream report.
 
+## Updates on 31 December 2026
+
+- Pin `glob` to 15.0.20 and modern `minimatch` to 11.0.31. These versions
+  also pull in `@isaacs/nonrecursive-glob-match` 1.1.14. ESLint keeps its
+  legacy callable `minimatch` 3.1.5.
+- Update the development dependency `js-yaml` to 4.3.3 within its existing
+  range for [GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j).
+
 ## Updates on 26 December 2026
 
 - Refresh transitive `semver` within the existing dependency ranges to 6.3.2
