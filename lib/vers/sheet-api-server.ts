@@ -6,6 +6,7 @@ import {
   type SheetApiDependencies,
   type SheetApp,
   type SheetLinkOptions,
+  type SheetTargets,
 } from "@/lib/vers/sheet-api";
 import { secureRollDie } from "@/lib/vers/sheet-roll";
 import type { DiceRollLogEntry } from "@/lib/vers/types";
@@ -32,6 +33,16 @@ export function sheetApiDependencies(): SheetApiDependencies {
       });
       if (error) throw failure(error);
       return data as SheetLinkOptions;
+    },
+    async targets(appId, email, request) {
+      const { data, error } = await admin.rpc("sheet_targets", {
+        target_app: appId,
+        account_email: email,
+        target_campaign: request.campaignId,
+        target_character: request.characterId,
+      });
+      if (error) throw failure(error);
+      return data as SheetTargets;
     },
     async writeVitals(appId, email, request) {
       const { vitals } = request;

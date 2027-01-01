@@ -17,6 +17,8 @@ a new deployment.
 - **One sheet, one character.** The sheet app links a sheet to a campaign and
   to a character the player controls in Vers, and from then on its rolls go to
   that campaign's log.
+- **Visible targets.** A sheet can list the tokens a player can see in the
+  campaign's published scene. This also works for a character off the board.
 - **Rolled by Vers.** The sheet sends only what to roll and its name
   (`1d20+13`, "Strike"). The Vers server rolls the dice with the platform's
   cryptographic random source and records the roll. The log shows it like a
@@ -42,10 +44,10 @@ a new deployment.
   If the app confirms addresses automatically, only Google identities count.
 - **Same person, same rules as the table.** The account is the Vers user whose
   latest Google sign-in used that email; if two Vers accounts share it, the
-  request is refused. Rolls require a membership and an enabled invitation in
-  the campaign, and are allowed for your own character, or, as a Master, for
-  the campaign's NPCs and any character with a token in the campaign. Disabling
-  an invitation stops sheet rolls immediately.
+  request is refused. Rolls and target lists require campaign membership and
+  an enabled invitation. You can use them for your own character. A Master
+  can also use them for the campaign's NPCs and any character with a token in
+  the campaign. Disabling an invitation stops rolls and target access immediately.
 - **The names come from Vers.** The character and roller names in the log are
   read from the database, never taken from the app. Each entry records the
   app's name in `details.sheet_app`.
@@ -59,7 +61,8 @@ lifetime. The supported apps are those using Supabase Auth.
 ## Register, disable or remove an app
 
 The schema comes with the normal migrations
-(`202612060001_connected_sheet_apps.sql` and `202612260001_shared_sheet_vitals.sql`).
+(`202612060001_connected_sheet_apps.sql`, `202612260001_shared_sheet_vitals.sql`
+and `202701010001_sheet_targets.sql`).
 Apply the migrations before deploying the new Vers routes, then update the sheet app.
 The server uses the
 `SUPABASE_SECRET_KEY` it already needs; there is no new environment variable.
@@ -120,6 +123,34 @@ campaigns where the account is a Master.
   ]
 }
 ```
+
+### `GET /api/sheets/v1/targets?campaignId=<uuid>&characterId=<uuid>`
+
+Send each ID once. Use the linked campaign and the character requesting
+the list. The same permissions apply as for a roll. The character can be
+off the board and sharing vitals is optional. This read creates no roll and
+changes nothing on the board.
+
+```json
+{
+  "sceneId": "00000000-0000-4000-8000-000000000003",
+  "tokens": [
+    { "id": "00000000-0000-4000-8000-000000000004", "name": "Guard" },
+    { "id": "00000000-0000-4000-8000-000000000005", "name": "Guard" }
+  ]
+}
+```
+
+- Only the enabled scene published to players in this campaign counts. If
+  there is none, HTTP 200 returns `{"sceneId":null,"tokens":[]}`. A published
+  scene with no visible tokens keeps its ID and returns an empty list.
+- Even a Master receives the player view. A token must be visible to players
+  or owned by the requesting account. With fog enabled, at least one cell
+  occupied by the token must be revealed, including for the owner's tokens.
+- Use the **token ID** to tell targets apart. Names are the labels on the
+  board. Tokens can share a name or character, or have no character at all.
+  Results are sorted by lowercased token name, then by token ID. The list
+  contains no positions, stats, character IDs or image links.
 
 ### `POST /api/sheets/v1/vitals`
 

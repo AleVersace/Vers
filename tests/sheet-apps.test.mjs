@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { damageRollBreakdownLines } from "../lib/vers/damage-types.ts";
+import { isTokenVisibleThroughFog } from "../lib/vers/fog.ts";
 import { parseSheetFormula, rollSheetParts } from "../lib/vers/sheet-roll.ts";
-import { asUser, claims, securityDb, CAMPAIGN, OTHER_CAMPAIGN, SCENE } from "./helpers/security-db.mjs";
+import { asUser, claims, securityDb, CAMPAIGN, OTHER_CAMPAIGN, SCENE, HIDDEN_SCENE } from "./helpers/security-db.mjs";
 
 const id = (n) => `50000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const APP = "Example sheets";
@@ -32,6 +33,8 @@ const configure = (name, origins, enabled = true, key = KEY, authUrl = AUTH_URL)
   service("select public.configure_sheet_app($1,$2,$3,$4,$5) as id", [name, authUrl, key, origins, enabled]);
 const linkOptions = async (email, app = appId) =>
   (await service("select public.sheet_link_options($1,$2) as options", [app, email])).rows[0].options;
+const targets = async (email = "player@example.test", campaign = CAMPAIGN, character = BENCHED) =>
+  (await service("select public.sheet_targets($1,$2,$3,$4) as targets", [appId, email, campaign, character])).rows[0].targets;
 const strike = { formula: "d20 + 5", breakdown: "d20: 12 + 5", total: 17, details: DETAILS };
 const roll = async (email, campaign, character, name = "Strike", result = strike) =>
   (await service(
@@ -102,6 +105,7 @@ test("only the server's secret key can configure or use connected sheet apps", a
         "select public.set_sheet_app_enabled('x', true)",
         `select * from public.sheet_app_for_origin('${ORIGIN}')`,
         `select public.sheet_link_options('${id(99)}','master@example.test')`,
+        `select public.sheet_targets('${id(99)}','master@example.test','${CAMPAIGN}','${MASTER_HERO}')`,
         `select * from public.record_sheet_roll('${id(99)}','master@example.test','${CAMPAIGN}','${MASTER_HERO}','x','d20','d20: 1',1,'{"dice":[],"bonuses":[]}')`,
         "select * from vers_private.sheet_apps",
         "select * from vers_private.sheet_vitals",
@@ -147,6 +151,7 @@ test("an origin selects one enabled app, and an app can be switched off and on a
   assert.equal((await service("select public.set_sheet_app_enabled($1,false) as ok", [APP])).rows[0].ok, true);
   assert.equal((await service("select * from public.sheet_app_for_origin($1)", [ORIGIN])).rows.length, 0);
   await assert.rejects(linkOptions("player@example.test"), /sheet_app_disabled/);
+  await assert.rejects(targets(), /sheet_app_disabled/);
   await assert.rejects(roll("player@example.test", CAMPAIGN, HERO), /sheet_app_disabled/);
   assert.equal((await service("select public.set_sheet_app_enabled($1,true) as ok", [APP])).rows[0].ok, true);
   assert.equal((await service("select * from public.sheet_app_for_origin($1)", [ORIGIN])).rows[0].id, appId);
@@ -231,10 +236,11 @@ test("campaign members read sheet rolls through the normal log policy", async ()
   });
 });
 
-test("a disabled invitation stops sheet rolls at once", async () => {
+test("a disabled invitation stops sheet rolls and target reads at once", async () => {
   await db.exec(`update public.campaign_access_grants set enabled = false where email = 'player@example.test'`);
   try {
     await assert.rejects(roll("player@example.test", CAMPAIGN, HERO), /sheet_not_member/);
+    await assert.rejects(targets(), /sheet_not_member/);
     assert.deepEqual((await linkOptions("player@example.test")).campaigns, []);
   } finally {
     await db.exec(`update public.campaign_access_grants set enabled = true where email = 'player@example.test'`);
@@ -248,6 +254,128 @@ test("an email shared by two Vers accounts is refused rather than guessed", asyn
       ('twin-a','twin@example.test','Twin A'),('twin-b','Twin@Example.test','Twin B');
   `);
   await assert.rejects(linkOptions("twin@example.test"), /sheet_account_ambiguous/);
+  await assert.rejects(targets("twin@example.test"), /sheet_account_ambiguous/);
+});
+
+// The targets tests also run independently of the app registration test.
+async function ensureSheetApp() {
+  appId ??= (await configure(APP, [ORIGIN])).rows[0].id;
+}
+
+async function prepareTargetScene(context) {
+  await ensureSheetApp();
+  await db.exec("begin");
+  context.after(() => db.exec("rollback"));
+}
+
+test("sheet targets require membership and permission to roll for the requesting character", async () => {
+  await ensureSheetApp();
+  const empty = { scene_id: SCENE, tokens: [] };
+  assert.deepEqual(await targets(" Player@Example.test ", CAMPAIGN, BENCHED), empty);
+  for (const character of [MASTER_HERO, GOBLIN, HERO]) {
+    assert.deepEqual(await targets("master@example.test", CAMPAIGN, character), empty);
+  }
+  for (const character of [MASTER_HERO, GOBLIN, STRANGER, FAR_NPC, null]) {
+    await assert.rejects(targets("player@example.test", CAMPAIGN, character), /sheet_character_not_allowed/);
+  }
+  for (const character of [BENCHED, FAR_NPC, STRANGER]) {
+    await assert.rejects(targets("master@example.test", CAMPAIGN, character), /sheet_character_not_allowed/);
+  }
+  await assert.rejects(targets("nobody@example.test"), /sheet_account_not_found/);
+  await assert.rejects(targets("player@example.test", OTHER_CAMPAIGN), /sheet_not_member/);
+  // An invitation alone does not create membership until the user signs in.
+  await db.exec(`insert into public.campaign_access_grants(campaign_id,email,role)
+    values ('${CAMPAIGN}','outsider@example.test','player')`);
+  try {
+    await assert.rejects(targets("outsider@example.test", CAMPAIGN, STRANGER), /sheet_not_member/);
+  } finally {
+    await db.exec(`delete from public.campaign_access_grants where campaign_id='${CAMPAIGN}' and email='outsider@example.test'`);
+  }
+});
+
+test("sheet targets never fall back to a disabled, unpublished or foreign scene", async (context) => {
+  await prepareTargetScene(context);
+  await db.exec(`
+    update public.scenes set fog_enabled=false, is_enabled=false where id='${SCENE}';
+    insert into public.scenes(id,campaign_id,name,fog_enabled) values
+      ('${HIDDEN_SCENE}','${CAMPAIGN}','Unpublished',false),
+      ('${id(50)}','${OTHER_CAMPAIGN}','Other',false);
+    insert into public.tokens(scene_id,created_by_uid,name) values
+      ('${HIDDEN_SCENE}','master','Unpublished token'),
+      ('${id(50)}','outsider','Other token');
+  `);
+  for (const invalid of [SCENE, null, id(50)]) {
+    await db.query("update public.campaigns set player_scene_id=$1 where id=$2", [invalid, CAMPAIGN]);
+    assert.deepEqual(await targets(), { scene_id: null, tokens: [] });
+  }
+  await db.query("update public.campaigns set player_scene_id=$1 where id=$2", [HIDDEN_SCENE, CAMPAIGN]);
+  const live = await targets();
+  assert.equal(live.scene_id, HIDDEN_SCENE);
+  assert.deepEqual(live.tokens.map(token => token.name), ["Unpublished token"]);
+});
+
+test("sheet targets keep token names, duplicate characters and unlinked tokens in player view, even for a GM", async (context) => {
+  await prepareTargetScene(context);
+  await db.exec(`
+    update public.scenes set fog_enabled=false where id='${SCENE}';
+    insert into public.tokens(id,scene_id,created_by_uid,character_id,name) values
+      ('${id(21)}','${SCENE}','master','${GOBLIN}','Goblin'),
+      ('${id(22)}','${SCENE}','master','${HERO}','Hero'),
+      ('${id(23)}','${SCENE}','master',null,'anchor'),
+      ('${id(24)}','${SCENE}','master','${MASTER_HERO}','Master hero');
+    update public.tokens set name='Guard' where character_id='${HERO}';
+    update public.tokens set name='Bandit' where character_id='${GOBLIN}';
+    insert into public.tokens(id,scene_id,created_by_uid,owner_user_id,name,visible_to_players) values
+      ('${id(25)}','${SCENE}','master','player','Private player',false),
+      ('${id(26)}','${SCENE}','master','master','Private master',false),
+      ('${id(27)}','${SCENE}','master',null,'Hidden',false);
+  `);
+  const shared = [
+    { id: id(23), name: "anchor" },
+    { id: id(21), name: "Bandit" },
+    { id: id(10), name: "Guard" },
+    { id: id(22), name: "Guard" },
+    { id: id(24), name: "Master hero" },
+  ];
+  // BENCHED has no token and the player has never shared vitals.
+  assert.deepEqual(await targets(), {
+    scene_id: SCENE, tokens: [...shared, { id: id(25), name: "Private player" }],
+  });
+  assert.deepEqual(await targets("master@example.test", CAMPAIGN, GOBLIN), {
+    scene_id: SCENE, tokens: [...shared, { id: id(26), name: "Private master" }],
+  });
+});
+
+test("sheet targets match table fog for owners, fractional positions and sizes, and partially visible tokens", async (context) => {
+  await prepareTargetScene(context);
+  await db.exec(`
+    update public.tokens set visible_to_players=false where id='${id(10)}';
+    insert into public.tokens(id,scene_id,created_by_uid,name,x,y,size) values
+      ('${id(31)}','${SCENE}','master','Large',2,3,2),
+      ('${id(32)}','${SCENE}','master','Offset',1.5,0.5,1),
+      ('${id(33)}','${SCENE}','master','Small',2.5,3.5,0.5),
+      ('${id(34)}','${SCENE}','master','Straddling',4.75,2.75,0.5),
+      ('${id(35)}','${SCENE}','master','At the edge',0.7000000000000001,1,0.3);
+  `);
+  const { rows } = await db.query(`
+    select id, name, visible_to_players, owner_user_id, x::float8 as x, y::float8 as y, size::float8 as size
+    from public.tokens where scene_id=$1 order by lower(name), id
+  `, [SCENE]);
+  for (const cells of [
+    [], ["0:0"], ["1:1"], ["2:1"], ["2:3"], ["3:4"], ["3:3"], ["5:3"], ["4:3", "2:4", "2:4"],
+    ["not a cell", "02:3", "2.0:3", "2:3:4"],
+  ]) {
+    await db.query("update public.scenes set revealed_cells=$1 where id=$2", [cells, SCENE]);
+    const revealed = new Set(cells);
+    for (const [user, character] of [["player", BENCHED], ["master", GOBLIN]]) {
+      const tokens = rows.filter(token =>
+        (token.visible_to_players || token.owner_user_id === user) &&
+        isTokenVisibleThroughFog(token, true, revealed, false),
+      ).map(({ id, name }) => ({ id, name }));
+      const result = await targets(`${user}@example.test`, CAMPAIGN, character);
+      assert.deepEqual(result, { scene_id: SCENE, tokens }, `${user} with ${JSON.stringify(cells)}`);
+    }
+  }
 });
 
 const share = (operation, { email = "player@example.test", campaign = CAMPAIGN, character = HERO,

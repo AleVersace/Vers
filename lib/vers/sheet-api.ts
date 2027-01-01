@@ -40,11 +40,19 @@ export interface SheetLinkOptions {
   }>;
 }
 
-export interface SheetRollRecord {
-  appId: string;
-  email: string;
+interface SheetDestination {
   campaignId: string;
   characterId: string;
+}
+
+export interface SheetTargets {
+  scene_id: string | null;
+  tokens: Array<{ id: string; name: string }>;
+}
+
+export interface SheetRollRecord extends SheetDestination {
+  appId: string;
+  email: string;
   name: string;
   formula: string;
   breakdown: string;
@@ -52,9 +60,7 @@ export interface SheetRollRecord {
   details: DiceRollLogEntry["details"];
 }
 
-interface VitalsRequest {
-  campaignId: string;
-  characterId: string;
+interface VitalsRequest extends SheetDestination {
   shareId: string;
   operation: "share" | "sync" | "revoke";
   vitals: SheetVitals | null;
@@ -63,6 +69,7 @@ interface VitalsRequest {
 export interface SheetApiDependencies {
   appForOrigin(origin: string): Promise<SheetApp | null>;
   linkOptions(appId: string, email: string): Promise<SheetLinkOptions>;
+  targets(appId: string, email: string, request: SheetDestination): Promise<SheetTargets>;
   recordRoll(roll: SheetRollRecord): Promise<DiceRollLogEntry>;
   writeVitals(appId: string, email: string, request: VitalsRequest): Promise<void>;
   fetch: typeof fetch;
@@ -236,9 +243,7 @@ const rollName = (value: unknown) =>
         .trim()
     : "";
 
-interface RollRequest {
-  campaignId: string;
-  characterId: string;
+interface RollRequest extends SheetDestination {
   name: string;
   system: RollSystem;
   parts: SheetRollPart[];
@@ -247,6 +252,18 @@ interface RollRequest {
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+function targetsRequest(request: Request): SheetDestination {
+  const params = new URL(request.url).searchParams;
+  const id = (key: string) => {
+    const values = params.getAll(key);
+    if (values.length !== 1 || !UUID.test(values[0])) {
+      throw new SheetApiError(400, "invalid_request");
+    }
+    return values[0].toLowerCase();
+  };
+  return { campaignId: id("campaignId"), characterId: id("characterId") };
+}
 
 function vitalsRequest(body: unknown): VitalsRequest {
   if (!isObject(body)) throw new SheetApiError(400, "invalid_request");
@@ -423,6 +440,7 @@ export async function sheetPreflight(
 
 /**
  * GET link: the signed-in user's Vers account, campaigns and characters.
+ * GET targets: token IDs and names in the published scene's player view.
  * POST vitals: opt in, update a current link or revoke it without rolling.
  * POST roll: rolls { campaignId, characterId, name, system?, formula,
  * damageType? } or, for damage of several types, { ..., parts: [{ formula,
@@ -430,7 +448,7 @@ export async function sheetPreflight(
  */
 export async function sheetRequest(
   request: Request,
-  action: "link" | "roll" | "vitals",
+  action: "link" | "targets" | "roll" | "vitals",
   createDependencies: () => SheetApiDependencies,
 ): Promise<Response> {
   const resolved = await resolveApp(request, createDependencies);
@@ -445,6 +463,15 @@ export async function sheetRequest(
     if (action === "link") {
       const options = await dependencies.linkOptions(app.id, email);
       return json(origin, 200, presentLinkOptions(app, options));
+    }
+    if (action === "targets") {
+      const { scene_id, tokens } = await dependencies.targets(
+        app.id, email, targetsRequest(request),
+      );
+      return json(origin, 200, {
+        sceneId: scene_id,
+        tokens: scene_id === null ? [] : tokens.map(({ id, name }) => ({ id, name })),
+      });
     }
     if (action === "vitals") {
       const input = vitalsRequest(await readJson(request));

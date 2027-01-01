@@ -22,10 +22,11 @@ function installation({
   settingsStatus = 200,
   authDown = false,
   recordError = null,
+  targetList = { scene_id: null, tokens: [] },
   registered = true,
 } = {}) {
   const app = { id: "app-1", name: "Example sheets", auth_url: `https://auth-${++authCounter}.example.com`, publishable_key: KEY };
-  const calls = { fetch: [], linkOptions: [], recordRoll: [], writeVitals: [] };
+  const calls = { fetch: [], linkOptions: [], targets: [], recordRoll: [], writeVitals: [] };
   const dependencies = {
     async appForOrigin(origin) { return registered && origin === ORIGIN ? app : null; },
     async linkOptions(appId, email) {
@@ -35,6 +36,11 @@ function installation({
         campaigns: [{ id: CAMPAIGN, name: "Campaign", role: "player" }],
         characters: [{ id: CHARACTER, name: "Hero", kind: "player", campaign_id: null }],
       };
+    },
+    async targets(appId, email, input) {
+      calls.targets.push({ appId, email, input });
+      if (recordError) throw recordError;
+      return targetList;
     },
     async writeVitals(appId, email, input) {
       calls.writeVitals.push({ appId, email, input });
@@ -79,6 +85,81 @@ const request = (path, { method = "GET", origin = ORIGIN, token = "sheet-token",
   });
 
 const rollBody = (extra = {}) => ({ campaignId: CAMPAIGN, characterId: CHARACTER, name: "Strike", formula: "1d20+7", ...extra });
+
+const targetsPath = `targets?campaignId=${CAMPAIGN}&characterId=${CHARACTER}`;
+
+test("GET targets uses the verified identity and exposes only scene ID and token IDs and names", async () => {
+  const sceneId = "20000000-0000-4000-8000-000000000001";
+  const campaignId = "aaaaaaaa-0000-4000-8000-000000000001";
+  const characterId = "bbbbbbbb-0000-4000-8000-000000000002";
+  const tokens = [
+    { id: "30000000-0000-4000-8000-000000000001", name: "Guard" },
+    { id: "30000000-0000-4000-8000-000000000002", name: "Guard" },
+  ];
+  const setup = installation({ targetList: {
+    scene_id: sceneId, role: "master", revealed_cells: ["2:1"],
+    tokens: tokens.map(token => ({ ...token, x: 2, y: 1, character_id: CHARACTER, hp_current: 15 })),
+  } });
+  const query = new URLSearchParams({
+    campaignId: campaignId.toUpperCase(), characterId: characterId.toUpperCase(),
+    email: "someone-else@example.com", role: "master", sceneId: "another-scene",
+  });
+  const response = await sheetRequest(request(`targets?${query}`), "targets", setup.factory);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("access-control-allow-origin"), ORIGIN);
+  assert.deepEqual(await response.json(), { sceneId, tokens });
+  assert.deepEqual(setup.calls.targets, [{
+    appId: setup.app.id, email: "player@example.com", input: { campaignId, characterId },
+  }]);
+  assert.deepEqual(setup.calls.recordRoll, []);
+  assert.deepEqual(setup.calls.writeVitals, []);
+
+  const empty = await sheetRequest(request(targetsPath), "targets", installation().factory);
+  assert.equal(empty.status, 200);
+  assert.deepEqual(await empty.json(), { sceneId: null, tokens: [] });
+});
+
+test("targets requires exactly one campaign UUID and one character UUID", async () => {
+  const setup = installation();
+  for (const path of [
+    "targets", `targets?characterId=${CHARACTER}`, `targets?campaignId=${CAMPAIGN}`,
+    `targets?campaignId=invalid&characterId=${CHARACTER}`,
+    `targets?campaignId=${CAMPAIGN}&characterId=invalid`,
+    `${targetsPath}&campaignId=${CAMPAIGN}`, `${targetsPath}&characterId=${CHARACTER}`,
+  ]) {
+    const response = await sheetRequest(request(path), "targets", setup.factory);
+    assert.equal(response.status, 400, path);
+    assert.deepEqual(await response.json(), { error: "invalid_request" });
+  }
+  assert.deepEqual(setup.calls.targets, []);
+});
+
+test("targets uses sheet preflight, authentication and campaign errors", async () => {
+  const preflight = await sheetPreflight(request(targetsPath, { method: "OPTIONS", token: null }), installation().factory);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), ORIGIN);
+  assert.match(preflight.headers.get("access-control-allow-methods"), /GET/);
+  for (const [options, headers, status, code] of [
+    [{ registered: false }, {}, 404],
+    [{}, { token: null }, 401, "missing_token"],
+    [{ userStatus: 401 }, {}, 401, "invalid_token"],
+    [{ user: { email: "player@example.com" } }, {}, 403, "unverified_email"],
+    [{ recordError: sheetDatabaseError("sheet_not_member") }, {}, 403, "not_member"],
+    [{ recordError: sheetDatabaseError("sheet_character_not_allowed") }, {}, 403, "character_not_allowed"],
+  ]) {
+    const setup = installation(options);
+    const response = await sheetRequest(request(targetsPath, headers), "targets", setup.factory);
+    assert.equal(response.status, status);
+    if (code) assert.deepEqual(await response.json(), { error: code });
+    else {
+      assert.equal(await response.text(), "");
+      assert.equal(response.headers.get("access-control-allow-origin"), null);
+      assert.deepEqual(setup.calls.fetch, []);
+    }
+    if (!options.recordError) assert.deepEqual(setup.calls.targets, []);
+  }
+});
 
 const target = { campaignId: CAMPAIGN, characterId: CHARACTER, shareId: "bf834700-1af5-43eb-acf9-9422353052b2" };
 const vitals = { hpCurrent: 0, hpMax: 37, tempHp: 3, armorClass: 22 };
